@@ -8,6 +8,8 @@ const schema = z.object({
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
   JWT_EXPIRES_DAYS: z.coerce.number().default(7),
   CLIENT_URL: z.string().default('http://localhost:5173'),
+  GOOGLE_CLIENT_ID: z.string().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().default(''),
   CROSS_SITE_COOKIES: z.enum(['true', 'false']).default('false'),
   PLATFORM_TIMEZONE: z.string().default('Asia/Kolkata'),
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(''),

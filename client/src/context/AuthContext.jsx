@@ -13,15 +13,13 @@ export function AuthProvider({ children }) {
     setUnauthorizedHandler(() => setUser(null));
   }, []);
 
-  const login = useCallback(async (body) => { const r = await authApi.login(body); setUser(r.user); return r.user; }, []);
-  const register = useCallback(async (body) => { const r = await authApi.register(body); setUser(r.user); return r.user; }, []);
   const logout = useCallback(async () => { try { await authApi.logout(); } finally { setUser(null); } }, []);
 
   const value = useMemo(() => ({
-    user, loading, login, register, logout, setUser,
+    user, loading, logout, setUser,
     isStaff: user?.role === 'ADMIN' || user?.role === 'EDITOR',
     isAdmin: user?.role === 'ADMIN',
-  }), [user, loading, login, register, logout]);
+  }), [user, loading, logout]);
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }

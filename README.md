@@ -14,7 +14,7 @@ A full-stack platform where college students across India practise Data Structur
 ## 1. What's implemented
 
 **Student app** - `/dashboard` `/daily-challenges` `/leaderboard` `/videos` `/profile` (+ public `/profile/:id`, `/videos/:question-slug`)
-- Register (college, graduation year, LeetCode username), login/logout, forgot/reset password, edit profile, change password.
+- Sign in with Google, complete your profile (college, graduation year, LeetCode username), edit your profile, and log out.
 - Dashboard: streaks, points, rank, today's two challenges, activity heatmap and achievements.
 - Daily challenges: *Solve* opens LeetCode in a new tab; completion is verified against the student's public LeetCode profile. History of previous days.
 - Streak engine + GitHub-style heatmap, monthly activity, longest streak.
@@ -78,7 +78,7 @@ cd client
 npm ci
 npm run dev                 # http://localhost:5173  (Vite proxies /api -> :5000)
 ```
-Log in with the `ADMIN_EMAIL` / `ADMIN_PASSWORD` you set to reach `/admin`. Students register at `/register`.
+Use Continue with Google at `/login`. To reach `/admin`, use the verified Google account matching the configured `ADMIN_EMAIL`.
 
 ### Environment variables (`server/.env.example`)
 | Variable | Needed for |
@@ -127,6 +127,8 @@ The repository includes both lockfiles and the `.env.example` templates. Git ign
 1. Import this repository into Vercel. Keep the Root Directory at the repository root and select Node.js 22.x. `vercel.json` builds the Vite frontend and serves Express under `/api` on the same domain.
 2. Grant the Vercel function network access to your MongoDB Atlas cluster. Add `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` to the Production environment. Set `NODE_ENV=production` and `CLIENT_URL` to your public Vercel origin, including `https://`. Use `AUTO_INDEX=true` for a fresh database so MongoDB creates the application's indexes. Leave `VITE_API_URL` and `CODESPRINT_API_ORIGIN` unset.
 3. Deploy. Open `/api/health`, reload `/login`, and sign in. To add sample content, run `npm run seed` from `server` with the target MongoDB environment configured.
+
+**Google sign-in:** create a Web application OAuth client in Google Cloud. Add the frontend's callback to its authorized redirect URIs, for example `http://localhost:5173/api/auth/google/callback` for Vite or `https://YOUR-SITE.netlify.app/api/auth/google/callback` for Netlify. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the Express environment. The first origin in `CLIENT_URL` must match the callback origin, and the frontend must proxy `/api` to Express. New Google users complete their student profile before they get an app session. Existing accounts can switch to Google using a matching verified Gmail or Google Workspace address. The old password and active sessions are retired when the account is linked.
 
 **Cloudinary:** create a free account, copy cloud name/key/secret into the server env. Uploads go browser → Cloudinary using a signature minted by `POST /api/admin/videos/signature` (staff only). The secret never reaches the browser.
 

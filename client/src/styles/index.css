@@ -33,9 +33,6 @@ h1, h2 { font-family: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-seri
   .kicker { @apply text-xs font-medium uppercase tracking-[0.12em] text-zinc-500; }
 }
 
-.hm-cell { transition: transform .12s; }
-.hm-cell:hover { transform: scale(1.35); }
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }

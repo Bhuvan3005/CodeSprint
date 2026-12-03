@@ -26,7 +26,9 @@ function createApp() {
     allowedHeaders: ['Content-Type', 'X-Requested-With'],
   }));
   app.use(compression());
-  if (!env.isTest) app.use(morgan(env.isProd ? 'combined' : 'dev'));
+  if (!env.isTest) app.use(morgan(env.isProd ? 'combined' : 'dev', {
+    skip: (req) => req.path === '/api/auth/google/callback',
+  }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use(mongoSanitize()); // strips $ and . operators from user input

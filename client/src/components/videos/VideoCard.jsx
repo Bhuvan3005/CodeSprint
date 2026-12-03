@@ -9,7 +9,7 @@ export default function VideoCard({ video }) {
     <Link to={`/videos/${slug}`} className="card card-hover group flex flex-col overflow-hidden">
       <div className="relative aspect-video bg-ink-700">
         {video.thumbnailUrl
-          ? <img src={video.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+          ? <img src={video.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
           : <div className="h-full w-full bg-ink-600" />}
         <div className="absolute inset-0 grid place-items-center bg-black/30 opacity-0 transition group-hover:opacity-100">
           <span className="grid h-12 w-12 place-items-center rounded-full bg-white/90 text-ink-900"><Play size={20} fill="currentColor" /></span>

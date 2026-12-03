@@ -24,6 +24,7 @@ function ChallengeForm({ initial, onClose, onSaved }) {
 
   const save = async () => {
     setError('');
+    if (!locked && !date) return setError('Select a challenge date');
     if (qs.some((q) => !q)) return setError('Select both questions');
     setBusy(true);
     try {
@@ -38,7 +39,7 @@ function ChallengeForm({ initial, onClose, onSaved }) {
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save} disabled={busy}>{busy && <Spinner />}{initial ? 'Save' : 'Schedule'}</Button></>}>
       <div className="space-y-4">
         {locked && <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{initial.completions} completions exist, so the date and questions are locked. You can still unpublish or edit the note.</p>}
-        <Field label="Challenge date (IST)"><input type="date" className="input" value={date} disabled={!!initial} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="Challenge date (IST)"><input type="date" className="input" value={date} disabled={locked} onChange={(e) => setDate(e.target.value)} /></Field>
         {qs.map((q, i) => (
           <Field key={i} label={`Question ${i + 1}`}><QuestionPicker value={q} disabled={locked} excludeIds={qs.filter(Boolean).map((x) => x.id)}
             onChange={(v) => setQs(qs.map((x, j) => (j === i ? v : x)))} /></Field>))}

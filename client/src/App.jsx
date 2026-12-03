@@ -7,7 +7,6 @@ import { Spinner } from './components/common/ui';
 import { useAuth } from './context/AuthContext';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
-import { ForgotPassword, ResetPassword } from './pages/auth/Recovery';
 
 import Button from './components/common/Button';
 const Dashboard = lazy(() => import('./pages/student/Dashboard'));
@@ -48,8 +47,6 @@ export default function App() {
         <Route element={<GuestOnly />}>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
         </Route>
 
         <Route element={<RequireAuth />}>

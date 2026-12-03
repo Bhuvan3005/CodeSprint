@@ -3,6 +3,8 @@ const ATLAS_URI = process.env.MONGODB_URI;
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'test-secret-test-secret-123456';
 process.env.CLIENT_URL = 'http://localhost:5173';
+process.env.GOOGLE_CLIENT_ID = 'test-google-client';
+process.env.GOOGLE_CLIENT_SECRET = 'test-google-secret';
 process.env.MONGODB_URI = 'mongodb://placeholder'; // app config only; tests connect explicitly below
 
 const { test, before, after } = require('node:test');
@@ -445,4 +447,56 @@ test('LeetCode verification: unverified solves earn nothing, username mandatory,
   const g = await agent().get('/api/leaderboard/global?limit=50');
   assert.ok(!g.body.items.some((i) => i.name === 'ADMIN'));
   assert.ok(g.body.items.every((i) => i.points < 9999));
+});
+
+test('Google sign-in requires verified identity and a completed student profile', async (t) => {
+  let verified = false;
+  let identity = { sub: 'test-google-subject', email: 'google-student@test.dev' };
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://oauth2.googleapis.com/token') {
+      assert.equal(options.body.get('code'), 'test-code');
+      const verifier = options.body.get('code_verifier');
+      assert.equal(require('node:crypto').createHash('sha256').update(verifier).digest('base64url'), expectedChallenge);
+      return Response.json({ access_token: 'test-access-token' });
+    }
+    assert.equal(url, 'https://openidconnect.googleapis.com/v1/userinfo');
+    assert.equal(options.headers.Authorization, 'Bearer test-access-token');
+    return Response.json({ ...identity, email_verified: verified });
+  });
+  let expectedChallenge;
+  const browser = agent();
+  const callback = async (validState = true) => {
+    const start = await browser.get('/api/auth/google/start').expect(302);
+    const url = new URL(start.headers.location);
+    assert.equal(url.origin, 'https://accounts.google.com');
+    expectedChallenge = url.searchParams.get('code_challenge');
+    const state = validState ? url.searchParams.get('state') : 'invalid';
+    return browser.get(`/api/auth/google/callback?code=test-code&state=${state}`).expect(302);
+  };
+  const profile = { name: 'Google Student', college: 'IIT Bombay', graduationYear: 2028, leetcodeUsername: 'google_student' };
+  await browser.post('/api/auth/google/register').send(profile).expect(401);
+  assert.match((await callback(false)).headers.location, /google=failed$/);
+  assert.match((await callback()).headers.location, /google=failed$/);
+  verified = true;
+  assert.match((await callback()).headers.location, /register\?google=1$/);
+  await browser.get('/api/auth/me').expect(401);
+  await browser.post('/api/auth/google/register').send({ ...profile, role: 'ADMIN' }).expect(400);
+  const created = await browser.post('/api/auth/google/register').send(profile).expect(201);
+  assert.equal(created.body.user.role, 'STUDENT');
+  assert.equal(created.body.user.leetcodeUsername, profile.leetcodeUsername);
+  await browser.post('/api/auth/logout').expect(200);
+  assert.match((await callback()).headers.location, /dashboard$/);
+  const session = await browser.get('/api/auth/me').expect(200);
+  assert.equal(session.body.user.id, created.body.user.id);
+
+  identity = { sub: 'existing-google-subject', email: 'existing-student@gmail.com' };
+  const legacy = agent();
+  const password = 'Passw0rd!x';
+  const existing = await legacy.post('/api/auth/register')
+    .send({ ...profile, email: identity.email, password }).expect(201);
+  assert.match((await callback()).headers.location, /dashboard$/);
+  const linked = await browser.get('/api/auth/me').expect(200);
+  assert.equal(linked.body.user.id, existing.body.user.id);
+  await legacy.get('/api/auth/me').expect(401);
+  await legacy.post('/api/auth/login').send({ email: identity.email, password }).expect(401);
 });

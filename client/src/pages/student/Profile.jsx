@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Award, CalendarDays, Camera, ExternalLink, Flame, GraduationCap, Hash, Pencil, Target, Trash2, Trophy } from 'lucide-react';
 import { useFetch } from '../../hooks/useFetch';
-import { authApi, userApi } from '../../services';
+import { userApi } from '../../services';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Avatar, ErrorState, Field, Modal, PageHeader, Skeleton, Spinner, StatCard } from '../../components/common/ui';
@@ -63,7 +63,6 @@ function EditProfile({ open, onClose }) {
   const { user, setUser } = useAuth();
   const toast = useToast();
   const [f, setF] = useState({ name: user.name, college: user.college || '', graduationYear: user.graduationYear || '', leetcodeUsername: user.leetcodeUsername || '', bio: user.bio || '' });
-  const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
   const [busy, setBusy] = useState(false);
   const [errs, setErrs] = useState({});
   const [photo, setPhoto] = useState(null);
@@ -83,10 +82,6 @@ function EditProfile({ open, onClose }) {
       setErrs(Object.keys(m).length ? m : { form: err.message });
     } finally { setBusy(false); }
   };
-  const changePw = async () => {
-    try { await authApi.changePassword(pw); toast.success('Password changed'); setPw({ currentPassword: '', newPassword: '' }); }
-    catch (err) { toast.error(err.details?.[0]?.message || err.message); }
-  };
 
   return (
     <Modal open={open} onClose={onClose} top title="Edit profile" footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save} disabled={busy}>{busy && <Spinner />}Save changes</Button></>}>
@@ -101,14 +96,6 @@ function EditProfile({ open, onClose }) {
         </div>
         <Field label="Bio" error={errs.bio}><textarea className="input min-h-[80px]" maxLength={280} value={f.bio} onChange={set('bio')} /></Field>
         {errs.form && <p className="text-sm text-rose-300" role="alert">{errs.form}</p>}
-        <div className="border-t border-ink-500/60 pt-4">
-          <div className="label">Change password</div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <input className="input" type="password" placeholder="Current password" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />
-            <input className="input" type="password" placeholder="New password" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />
-          </div>
-          <Button variant="ghost" className="mt-3" onClick={changePw} disabled={!pw.currentPassword || !pw.newPassword}>Update password</Button>
-        </div>
       </div>
     </Modal>
   );

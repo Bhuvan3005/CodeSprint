@@ -84,7 +84,7 @@ export default function AchievementsPanel({ data, loading }) {
           <ul className="grid grid-cols-4 gap-x-2 gap-y-4">
             {got.slice(0, 8).map((a) => (
               <li key={a.key} className="group relative flex justify-center" title={`${a.name}: ${a.description}`}>
-                <div className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105"><Medal tier={a.tier} icon={a.icon} size={52} /></div>
+                <Medal tier={a.tier} icon={a.icon} size={52} />
                 {isNew(a) && <span className="absolute -right-0.5 -top-1 rounded-full bg-mic-orange px-1.5 text-[9px] font-bold uppercase text-white">New</span>}
               </li>
             ))}

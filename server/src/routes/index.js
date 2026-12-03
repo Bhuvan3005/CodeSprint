@@ -6,6 +6,7 @@ const { authenticate, optionalAuth, requireStaff, requireAdmin } = require('../m
 const { authLimiter, completionLimiter } = require('../middleware/security');
 
 const auth = require('../controllers/authController');
+const googleAuth = require('../controllers/googleAuthController');
 const users = require('../controllers/userController');
 const questions = require('../controllers/questionController');
 const challenges = require('../controllers/challengeController');
@@ -24,6 +25,10 @@ router.get('/health', (_req, res) => res.json({ success: true, status: 'ok', tim
 // ---------- Auth ----------
 router.post('/auth/register', authLimiter, b(s.register), auth.register);
 router.post('/auth/login', authLimiter, b(s.login), auth.login);
+router.get('/auth/google/status', googleAuth.status);
+router.get('/auth/google/start', authLimiter, googleAuth.start);
+router.get('/auth/google/callback', authLimiter, googleAuth.callback);
+router.post('/auth/google/register', authLimiter, b(s.register.omit({ email: true, password: true })), googleAuth.register);
 router.post('/auth/logout', auth.logout);
 router.get('/auth/me', authenticate, auth.me);
 router.post('/auth/forgot-password', authLimiter, b(s.forgot), auth.forgotPassword);

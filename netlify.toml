@@ -1,7 +1,6 @@
 [build]
-  base = "client"
-  command = "npm run build:netlify"
-  publish = "dist"
+  command = "cd client && npm install && npm run build:netlify"
+  publish = "client/dist"
 
 [build.environment]
   NODE_VERSION = "22"

@@ -7,13 +7,10 @@ const qs = (params = {}) => {
 };
 
 export const authApi = {
-  register: (b) => api.post('/auth/register', b),
-  login: (b) => api.post('/auth/login', b),
+  googleStatus: () => api.get('/auth/google/status'),
+  googleRegister: (b) => api.post('/auth/google/register', b),
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
-  forgot: (b) => api.post('/auth/forgot-password', b),
-  reset: (b) => api.post('/auth/reset-password', b),
-  changePassword: (b) => api.post('/auth/change-password', b),
 };
 
 export const userApi = {
