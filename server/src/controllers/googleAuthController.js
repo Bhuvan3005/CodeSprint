@@ -24,7 +24,7 @@ exports.status = (_req, res) => res.json({ success: true, enabled });
 
 exports.start = (_req, res) => {
   res.set('Cache-Control', 'no-store');
-  if (!enabled) return res.redirect(`${frontend}/login?google=unavailable`);
+  if (!enabled) return res.redirect('/login?google=unavailable');
   const verifier = randomBytes(32).toString('base64url');
   const state = randomBytes(32).toString('base64url');
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
@@ -43,7 +43,7 @@ exports.callback = asyncHandler(async (req, res) => {
   const flow = req.cookies[flowCookie];
   const [state, verifier] = typeof flow === 'string' ? flow.split('.') : [];
   res.clearCookie(flowCookie, cookie);
-  const fail = (reason = 'failed') => res.redirect(`${frontend}/login?google=${reason}`);
+  const fail = (reason = 'failed') => res.redirect(`/login?google=${reason}`);
   if (!enabled || !verifier || req.query.state !== state || typeof req.query.code !== 'string') return fail();
 
   let identity;
@@ -89,14 +89,14 @@ exports.callback = asyncHandler(async (req, res) => {
   if (user) {
     if (user.status !== 'active') return fail('suspended');
     setAuthCookie(res, user);
-    return res.redirect(`${frontend}${user.role === 'STUDENT' ? '/dashboard' : '/admin'}`);
+    return res.redirect(user.role === 'STUDENT' ? '/dashboard' : '/admin');
   }
 
   const pending = jwt.sign({ email: email.data }, env.JWT_SECRET, {
     subject: identity.sub, audience: profileAudience, expiresIn: lifetime,
   });
   res.cookie(profileCookie, pending, { ...cookie, maxAge: lifetime * 1000 });
-  res.redirect(`${frontend}/register?google=1`);
+  res.redirect('/register?google=1');
 });
 
 exports.register = asyncHandler(async (req, res) => {

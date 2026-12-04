@@ -469,23 +469,24 @@ test('Google sign-in requires verified identity and a completed student profile'
     const start = await browser.get('/api/auth/google/start').expect(302);
     const url = new URL(start.headers.location);
     assert.equal(url.origin, 'https://accounts.google.com');
+    assert.equal(url.searchParams.get('redirect_uri'), 'http://localhost:5173/api/auth/google/callback');
     expectedChallenge = url.searchParams.get('code_challenge');
     const state = validState ? url.searchParams.get('state') : 'invalid';
     return browser.get(`/api/auth/google/callback?code=test-code&state=${state}`).expect(302);
   };
   const profile = { name: 'Google Student', college: 'IIT Bombay', graduationYear: 2028, leetcodeUsername: 'google_student' };
   await browser.post('/api/auth/google/register').send(profile).expect(401);
-  assert.match((await callback(false)).headers.location, /google=failed$/);
+  assert.equal((await callback(false)).headers.location, '/login?google=failed');
   assert.match((await callback()).headers.location, /google=failed$/);
   verified = true;
-  assert.match((await callback()).headers.location, /register\?google=1$/);
+  assert.equal((await callback()).headers.location, '/register?google=1');
   await browser.get('/api/auth/me').expect(401);
   await browser.post('/api/auth/google/register').send({ ...profile, role: 'ADMIN' }).expect(400);
   const created = await browser.post('/api/auth/google/register').send(profile).expect(201);
   assert.equal(created.body.user.role, 'STUDENT');
   assert.equal(created.body.user.leetcodeUsername, profile.leetcodeUsername);
   await browser.post('/api/auth/logout').expect(200);
-  assert.match((await callback()).headers.location, /dashboard$/);
+  assert.equal((await callback()).headers.location, '/dashboard');
   const session = await browser.get('/api/auth/me').expect(200);
   assert.equal(session.body.user.id, created.body.user.id);
 

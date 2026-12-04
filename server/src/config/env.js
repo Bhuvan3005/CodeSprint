@@ -34,13 +34,20 @@ if (!parsed.success) {
   process.exit(1);
 }
 const e = parsed.data;
+const clientOrigins = e.CLIENT_URL.split(',').map((s) => s.trim());
+const configuredOrigin = URL.parse(clientOrigins[0] ?? '');
+const vercelProductionDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+if (process.env.VERCEL_ENV === 'production' && vercelProductionDomain &&
+    (!configuredOrigin || ['localhost', '127.0.0.1', '[::1]'].includes(configuredOrigin.hostname))) {
+  clientOrigins[0] = `https://${vercelProductionDomain}`;
+}
 
 module.exports = {
   ...e,
   isProd: e.NODE_ENV === 'production',
   isTest: e.NODE_ENV === 'test',
   crossSiteCookies: e.CROSS_SITE_COOKIES === 'true',
-  clientOrigins: e.CLIENT_URL.split(',').map((s) => s.trim()),
+  clientOrigins,
   videoAllowedFormats: e.VIDEO_ALLOWED_FORMATS.split(',').map((s) => s.trim().toLowerCase()),
   videoMaxBytes: e.VIDEO_MAX_SIZE_MB * 1024 * 1024,
   cloudinaryConfigured: !!(e.CLOUDINARY_CLOUD_NAME && e.CLOUDINARY_API_KEY && e.CLOUDINARY_API_SECRET),
