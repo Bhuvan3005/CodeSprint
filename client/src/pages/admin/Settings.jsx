@@ -38,7 +38,7 @@ export default function Settings() {
             <Field key={k} label={label}><input className="input" type="number" min="0" max="10000" disabled={!isAdmin} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} /></Field>))}</div>
           <Field label="Questions per daily challenge" hint="Challenges must contain exactly this many questions. Default is 2."><input className="input !w-32" type="number" min="1" max="5" disabled={!isAdmin} value={form.dailyQuestionCount} onChange={(e) => setForm({ ...form, dailyQuestionCount: e.target.value })} /></Field>
           {isAdmin ? <Button variant="primary" disabled={busy}>{busy && <Spinner />}Save settings</Button> : <p className="text-sm text-amber-300">Only administrators can change settings.</p>}
-          <div className="border-t border-ink-500/60 pt-4 text-sm text-slate-400">Signed in as <b className="text-slate-200">{user.email}</b> ({user.role}). Platform timezone is configured on the server (PLATFORM_TIMEZONE, default Asia/Kolkata).</div>
+          <div className="border-t border-ink-500/60 pt-4 text-sm text-slate-400">Signed in as <b className="text-slate-200">{user.email}</b> ({user.role}). Platform timezone is configured on the server (PLATFORM_TIMEZONE, default UTC).</div>
         </form>)}
     </div>
   );

@@ -31,7 +31,7 @@ Overview · Daily Challenges (schedule, preview, unpublish, validation) · Quest
 | Every `/api/admin/*` route runs `authenticate` + `requireStaff`; role/status/settings/competition/void routes additionally require `ADMIN`. Role is read from the DB each request, never trusted from the token | `middleware/auth.js`, `routes/index.js` |
 | Suspending or changing a role bumps `tokenVersion`, invalidating live sessions instantly | `adminController.js` |
 | One challenge per date (unique index); exactly N questions (default 2, configurable); no duplicate question in a day; no past dates; challenges with completions are locked | `models/DailyChallenge.js`, `challengeController.js` |
-| Completion date comes from the **server clock** in `PLATFORM_TIMEZONE` (default `Asia/Kolkata`); only today's assigned questions can be completed | `completionService.js`, `utils/dates.js` |
+| Completion date comes from the **server clock** in `PLATFORM_TIMEZONE` (default `UTC`), so the day starts at 5:30 a.m. IST. The manual solve button applies to today's assigned questions. | `completionService.js`, `utils/dates.js` |
 | No duplicate completions (unique `user+challenge+question`) and no duplicate points (unique `PointsTransaction.dedupeKey`) - verified with concurrent requests | models + `pointsService.js` |
 | Points: first 10, second 15, both-bonus 5, 7-day streak 25, 30-day streak 100 - all editable in Admin → Settings; changes apply to future awards only | `settingsService.js`, `completionService.js` |
 | Streak = consecutive days on which **all** daily questions were completed. Missing a day resets it (display is 0 once a full day is missed). Rebuilt from records when a completion is voided | `streakService.js` |
@@ -85,7 +85,7 @@ Use Continue with Google at `/login`. To reach `/admin`, use the verified Google
 |---|---|
 | `MONGODB_URI`, `JWT_SECRET` | **Required** (server refuses to start without valid values) |
 | `CLIENT_URL` | CORS allow-list (comma-separated), reset links |
-| `PLATFORM_TIMEZONE` | Streak/day boundaries (default `Asia/Kolkata`) |
+| `PLATFORM_TIMEZONE` | Streak and challenge day boundary (default `UTC`, or 5:30 a.m. IST) |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Video uploads (API returns 503 until set; the admin UI shows a banner) |
 | `VIDEO_MAX_SIZE_MB`, `VIDEO_ALLOWED_FORMATS` | Upload limits (client and server enforce) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Bootstrap the first ADMIN |

@@ -11,7 +11,7 @@ const schema = z.object({
   GOOGLE_CLIENT_ID: z.string().default(''),
   GOOGLE_CLIENT_SECRET: z.string().default(''),
   CROSS_SITE_COOKIES: z.enum(['true', 'false']).default('false'),
-  PLATFORM_TIMEZONE: z.string().default('Asia/Kolkata'),
+  PLATFORM_TIMEZONE: z.string().default('UTC'),
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(''),
   CLOUDINARY_API_KEY: z.string().optional().default(''),
   CLOUDINARY_API_SECRET: z.string().optional().default(''),
