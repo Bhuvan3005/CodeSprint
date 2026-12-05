@@ -60,13 +60,11 @@ async function progressForUser(userId) {
 
 /** Evaluates all badge rules for a user and grants any newly earned ones. Returns the new badges. */
 async function checkAndAward(userId) {
-  const [user, streak, badges, owned] = await Promise.all([
-    User.findById(userId).lean(),
-    Streak.findOne({ user: userId }).lean(),
-    Badge.find().lean(),
-    UserBadge.find({ user: userId }).lean(),
-  ]);
+  const user = await User.findById(userId).lean();
   if (!user) return [];
+  const streak = await Streak.findOne({ user: userId }).lean();
+  const badges = await Badge.find().lean();
+  const owned = await UserBadge.find({ user: userId }).lean();
   const have = new Set(owned.map((o) => String(o.badge)));
   const metrics = metricsOf(user, streak);
   const earned = [];

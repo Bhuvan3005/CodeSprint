@@ -23,6 +23,10 @@ async function applyPerfectDay(userId, date) {
   await Streak.updateOne({ user: userId }, { $setOnInsert: { user: userId } }, { upsert: true });
   const s = await Streak.findOne({ user: userId });
   if (s.lastCompletedDate === date) return { applied: false, current: s.current, longest: s.longest, streakStartDate: s.streakStartDate };
+  if (s.lastCompletedDate > date) {
+    const rebuilt = await recompute(userId);
+    return { applied: true, current: rebuilt.current, longest: rebuilt.longest, streakStartDate: rebuilt.streakStartDate, lastCompletedDate: rebuilt.lastCompletedDate };
+  }
 
   const continues = s.lastCompletedDate && s.lastCompletedDate === addDays(date, -1);
   const current = continues ? s.current + 1 : 1;

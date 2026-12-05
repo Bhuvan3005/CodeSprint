@@ -1,4 +1,6 @@
 const { Completion, DailyChallenge, User, Question } = require('../models');
+const mongoose = require('mongoose');
+const env = require('../config/env');
 const AppError = require('../utils/AppError');
 const { todayKey } = require('../utils/dates');
 const { getSettings } = require('./settingsService');
@@ -8,7 +10,7 @@ const badgeService = require('./badgeService');
 const { verifyCompletion } = require('./verification');
 
 /**
- * Records a (self-reported) completion for one of today's assigned questions.
+ * Records a completion for one of today's assigned questions.
  * The date ALWAYS comes from the server clock; the client cannot choose it.
  */
 async function recordCompletion(user, questionId) {
@@ -28,8 +30,19 @@ async function recordCompletion(user, questionId) {
 
   const question = await Question.findById(questionId).lean();
   const verification = await verifyCompletion({ user, question, date });
+  return creditCompletion(user, challenge, question, verification);
+}
+
+function creditCompletion(user, challenge, question, verification) {
+  if (!env.isProd) return writeCompletion(user, challenge, question, verification);
+  return mongoose.connection.transaction(() => writeCompletion(user, challenge, question, verification));
+}
+
+async function writeCompletion(user, challenge, question, verification) {
   if (verification.status === 'rejected') throw new AppError(422, 'Completion could not be verified', 'VERIFICATION_FAILED');
-  // Adapters throw on failure, so reaching here means the solve was verified (or self-report mode in dev).
+  const { date } = challenge;
+  const questionId = question._id;
+  const completedAt = verification.evidence && new Date(verification.evidence.timestamp * 1000);
 
   const priorCount = await Completion.countDocuments({ user: user._id, challenge: challenge._id });
   let completion;
@@ -37,6 +50,7 @@ async function recordCompletion(user, questionId) {
     completion = await Completion.create({
       user: user._id, question: questionId, challenge: challenge._id, date, difficulty: question.difficulty,
       order: Math.min(priorCount + 1, 5),
+      completedAt,
       verificationMethod: verification.method, verificationStatus: verification.status,
     });
   } catch (err) {
@@ -53,7 +67,7 @@ async function recordCompletion(user, questionId) {
 
   const pointsTx = await awardPoints({
     userId: user._id, points: base, type, dedupeKey: `daily:${user._id}:${challenge._id}:${questionId}`,
-    date, completion: completion._id,
+            date: streakInfo.lastCompletedDate || date, completion: completion._id,
   });
   if (pointsTx) events.push({ type, points: base });
 
@@ -119,4 +133,4 @@ async function listMine(userId, { limit = 50 } = {}) {
     .populate('question', 'title slug difficulty topics').lean();
 }
 
-module.exports = { recordCompletion, voidCompletion, listMine };
+module.exports = { recordCompletion, creditCompletion, voidCompletion, listMine };

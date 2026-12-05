@@ -30,7 +30,9 @@ async function defaultFetcher(username, limit = 50) {
   }
   if (!res.ok) throw new AppError(503, 'LeetCode is not responding right now. Please try again shortly.', 'LEETCODE_UNAVAILABLE');
   const json = await res.json().catch(() => null);
-  if (!json || !json.data) throw new AppError(503, 'LeetCode returned an unexpected response. Please try again.', 'LEETCODE_UNAVAILABLE');
+  if (!json?.data || json.errors?.length || !Array.isArray(json.data.recentAcSubmissionList)) {
+    throw new AppError(503, 'LeetCode returned an unexpected response. Please try again.', 'LEETCODE_UNAVAILABLE');
+  }
   return { exists: !!json.data.matchedUser, submissions: json.data.recentAcSubmissionList || [] };
 }
 
@@ -43,25 +45,38 @@ async function usernameExists(username) {
   return exists;
 }
 
+async function acceptedOnDate(username, date) {
+  const { exists, submissions } = await fetcher(username);
+  if (!exists) {
+    throw new AppError(422, `LeetCode user "${username}" was not found. Check your username in your profile.`, 'LEETCODE_USER_NOT_FOUND');
+  }
+  const accepted = new Map();
+  for (const submission of submissions) {
+    const timestamp = Number(submission.timestamp);
+    if (DateTime.fromSeconds(timestamp, { zone: env.PLATFORM_TIMEZONE }).toISODate() === date) {
+      accepted.set(submission.titleSlug, {
+        method: 'LEETCODE_PUBLIC', status: 'verified', evidence: { titleSlug: submission.titleSlug, timestamp },
+      });
+    }
+  }
+  return accepted;
+}
+
 module.exports = {
   method: 'LEETCODE_PUBLIC',
   setFetcher,
   usernameExists,
+  acceptedOnDate,
 
   /** Accepted submission of this problem made on the challenge date (platform timezone). */
   async verify({ user, question, date }) {
     if (!user.leetcodeUsername) {
       throw new AppError(400, 'Add your LeetCode username to your profile before recording solves.', 'LEETCODE_REQUIRED');
     }
-    const { exists, submissions } = await fetcher(user.leetcodeUsername);
-    if (!exists) {
-      throw new AppError(422, `LeetCode user "${user.leetcodeUsername}" was not found. Check your username in your profile.`, 'LEETCODE_USER_NOT_FOUND');
-    }
-    const hit = submissions.find((s) => s.titleSlug === question.slug
-      && DateTime.fromSeconds(Number(s.timestamp), { zone: env.PLATFORM_TIMEZONE }).toFormat('yyyy-MM-dd') === date);
+    const hit = (await acceptedOnDate(user.leetcodeUsername, date)).get(question.slug);
     if (!hit) {
       throw new AppError(422, `We couldn't find an accepted submission for "${question.title}" by ${user.leetcodeUsername} today. Solve it on LeetCode, then try again (your LeetCode submissions must be public).`, 'NOT_VERIFIED');
     }
-    return { method: 'LEETCODE_PUBLIC', status: 'verified', evidence: { titleSlug: hit.titleSlug, timestamp: Number(hit.timestamp) } };
+    return hit;
   },
 };
