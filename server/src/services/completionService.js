@@ -67,7 +67,7 @@ async function writeCompletion(user, challenge, question, verification) {
 
   const pointsTx = await awardPoints({
     userId: user._id, points: base, type, dedupeKey: `daily:${user._id}:${challenge._id}:${questionId}`,
-            date: streakInfo.lastCompletedDate || date, completion: completion._id,
+    date, completion: completion._id,
   });
   if (pointsTx) events.push({ type, points: base });
 
@@ -94,7 +94,7 @@ async function writeCompletion(user, challenge, question, verification) {
         if (streakInfo.current === days) {
           const tx = await awardPoints({
             userId: user._id, points: pts, type: mType,
-            dedupeKey: `streak${days}:${user._id}:${streakInfo.streakStartDate}`, date,
+            dedupeKey: `streak${days}:${user._id}:${streakInfo.streakStartDate}`, date: streakInfo.lastCompletedDate || date,
           });
           if (tx) events.push({ type: mType, points: pts });
         }
