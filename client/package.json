@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:netlify": "vite build && node netlify-redirects.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

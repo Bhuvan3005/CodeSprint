@@ -35,12 +35,6 @@ if (!parsed.success) {
 }
 const e = parsed.data;
 const clientOrigins = e.CLIENT_URL.split(',').map((s) => s.trim());
-const configuredOrigin = URL.parse(clientOrigins[0] ?? '');
-const vercelProductionDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-if (process.env.VERCEL_ENV === 'production' && vercelProductionDomain &&
-    (!configuredOrigin || ['localhost', '127.0.0.1', '[::1]'].includes(configuredOrigin.hostname))) {
-  clientOrigins[0] = `https://${vercelProductionDomain}`;
-}
 
 module.exports = {
   ...e,

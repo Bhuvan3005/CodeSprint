@@ -1,6 +1,22 @@
 [build]
-  command = "cd client && npm install && npm run build:netlify"
+  command = "npm ci --prefix client && npm ci --omit=dev --prefix server && npm run build --prefix client"
   publish = "client/dist"
 
 [build.environment]
   NODE_VERSION = "22"
+
+[functions]
+  directory = "server/functions"
+  node_bundler = "esbuild"
+  external_node_modules = ["express", "mongoose"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

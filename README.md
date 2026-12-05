@@ -5,7 +5,7 @@ A full-stack platform where college students across India practise Data Structur
 | Layer | Tech |
 |---|---|
 | Frontend (`client/`) | React 18, Vite, Tailwind CSS, React Router, Axios, Lucide, Recharts → **Netlify** |
-| Backend (`server/`) | Node.js, Express 4, Mongoose, JWT (HTTP-only cookie), bcrypt, Zod → **Render / Railway** |
+| Backend (`server/`) | Node.js, Express 4, Mongoose, JWT (HTTP-only cookie), bcrypt, Zod → **Netlify Functions** |
 | Database | **MongoDB Atlas** |
 | Videos | **Cloudinary** (signed direct uploads; only metadata + URLs live in MongoDB) |
 
@@ -122,13 +122,13 @@ git push -u origin main
 
 The repository includes both lockfiles and the `.env.example` templates. Git ignores local credentials, dependencies, builds and database files.
 
-### Deploy on Vercel
+### Deploy on Netlify
 
-1. Import this repository into Vercel. Keep the Root Directory at the repository root and select Node.js 22.x. `vercel.json` builds the Vite frontend and serves Express under `/api` on the same domain.
-2. Grant the Vercel function network access to your MongoDB Atlas cluster. Add `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` to the Production environment. Set `NODE_ENV=production` and `CLIENT_URL` to your public Vercel origin, including `https://`. Use `AUTO_INDEX=true` for a fresh database so MongoDB creates the application's indexes. Leave `VITE_API_URL` and `CODESPRINT_API_ORIGIN` unset.
-3. Deploy. Open `/api/health`, reload `/login`, and sign in. To add sample content, run `npm run seed` from `server` with the target MongoDB environment configured.
+1. Import this GitHub repository into Netlify with the repository root as the Base directory. The committed `netlify.toml` builds React and deploys the Express function. It routes `/api/*` to Express and serves React routes such as `/register`.
+2. Allow the function to reach MongoDB Atlas. Set `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the Netlify Production environment with Functions scope. Set `CLIENT_URL` to the public Netlify HTTPS origin. For a fresh database, set `AUTO_INDEX=true`. Leave `VITE_API_URL` and `CODESPRINT_API_ORIGIN` unset.
+3. Deploy and check `/api/health`, registration, and login. To add sample content, run `npm run seed` from `server` with the target MongoDB environment configured.
 
-**Google sign-in:** create a Web application OAuth client in Google Cloud. Add the frontend's callback to its authorized redirect URIs, for example `http://localhost:5173/api/auth/google/callback` for Vite or `https://YOUR-SITE.vercel.app/api/auth/google/callback` for Vercel. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the Express environment. The first origin in `CLIENT_URL` must match the callback origin, and the frontend must proxy `/api` to Express. On Vercel Production, a missing or local `CLIENT_URL` falls back to Vercel's system-provided production domain when available. New Google users complete their student profile before they get an app session. Existing accounts can switch to Google using a matching verified Gmail or Google Workspace address. The old password and active sessions are retired when the account is linked.
+**Google sign-in:** create a Web application OAuth client in Google Cloud. Add the frontend's callback to its authorized redirect URIs, for example `http://localhost:5173/api/auth/google/callback` for Vite or `https://YOUR-SITE.netlify.app/api/auth/google/callback` for Netlify. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the Express environment. The first origin in `CLIENT_URL` must match the callback origin, and the frontend must proxy `/api` to Express. New Google users complete their student profile before they get an app session. Existing accounts can switch to Google using a matching verified Gmail or Google Workspace address. The old password and active sessions are retired when the account is linked.
 
 **Cloudinary:** create a free account, copy cloud name/key/secret into the server env. Uploads go browser → Cloudinary using a signature minted by `POST /api/admin/videos/signature` (staff only). The secret never reaches the browser.
 
