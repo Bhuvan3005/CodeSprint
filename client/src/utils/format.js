@@ -8,7 +8,7 @@ export const TOPICS = ['Arrays', 'Strings', 'Hashing', 'Two Pointers', 'Sliding 
 export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 export const COLLEGES = [
   'IIT Bombay', 'IIT Delhi', 'IIT Madras', 'IIT Kanpur', 'IIT Kharagpur', 'NIT Trichy', 'NIT Surathkal', 'NIT Warangal',
-  'BITS Pilani', 'IIIT Hyderabad', 'IIIT Delhi', 'VIT Vellore', 'SRM Institute of Science and Technology',
+  'BITS Pilani', 'IIIT Hyderabad', 'IIIT Delhi', 'VIT Vellore', 'VIT Chennai', 'SRM Institute of Science and Technology',
   'Manipal Institute of Technology', 'Delhi Technological University', 'NSUT Delhi', 'PSG College of Technology',
   'College of Engineering Pune', 'Jadavpur University', 'Anna University', 'Amity University', 'Other',
 ];
