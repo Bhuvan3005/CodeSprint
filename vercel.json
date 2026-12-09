@@ -10,8 +10,5 @@
   "routes": [
     { "handle": "filesystem" },
     { "src": "/((?!api(?:/|$)).*)", "dest": "/index.html" }
-  ],
-  "crons": [
-    { "path": "/api/cron/solve-sync", "schedule": "0 */2 * * *" }
   ]
 }

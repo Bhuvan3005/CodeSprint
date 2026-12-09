@@ -1,0 +1,31 @@
+name: Sync LeetCode solves
+
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: solve-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify recent submissions
+        env:
+          CODESPRINT_URL: ${{ vars.CODESPRINT_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [[ -z "$CODESPRINT_URL" || -z "$CRON_SECRET" ]]; then
+            echo 'Set the CODESPRINT_URL repository variable and CRON_SECRET repository secret.' >&2
+            exit 1
+          fi
+          curl --silent --show-error --fail-with-body --proto '=https' \
+            --connect-timeout 10 --max-time 285 \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            "${CODESPRINT_URL%/}/api/cron/solve-sync"
