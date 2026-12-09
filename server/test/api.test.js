@@ -134,14 +134,23 @@ test('challenge validation: exactly two, unique, no duplicate date, no past date
   assert.equal((await admin.post('/api/admin/challenges').send({ date: today, questions: [qs[0].id] })).status, 400);
   assert.equal((await admin.post('/api/admin/challenges').send({ date: today, questions: [qs[0].id, qs[0].id] })).status, 400);
   assert.equal((await admin.post('/api/admin/challenges').send({ date: dates.addDays(today, -2), questions: [qs[0].id, qs[1].id] })).status, 400);
-  const ok = await editor.post('/api/admin/challenges').send({ date: today, questions: [qs[0].id, qs[1].id] });
+  assert.equal((await admin.post('/api/admin/challenges').send({
+    date: today, questions: [qs[0].id, qs[1].id], bonusQuestion: qs[0].id,
+  })).body.code, 'DUPLICATE_QUESTION');
+  const ok = await editor.post('/api/admin/challenges').send({
+    date: today, questions: [qs[0].id, qs[1].id], bonusQuestion: qs[2].id,
+  });
   assert.equal(ok.status, 201, JSON.stringify(ok.body));
   todayChallenge = ok.body.challenge;
   assert.equal((await admin.post('/api/admin/challenges').send({ date: today, questions: [qs[2].id, qs[3].id] })).status, 409);
   const sched = await admin.post('/api/admin/challenges').send({ date: tomorrow, questions: [qs[2].id, qs[3].id] });
   assert.equal(sched.status, 201);
+  const updated = await admin.put(`/api/admin/challenges/${sched.body.challenge._id}`).send({ bonusQuestion: qs[1].id });
+  assert.equal(updated.status, 200);
   const list = await admin.get('/api/admin/challenges');
   assert.deepEqual(list.body.items.map((c) => c.status).sort(), ['live', 'scheduled']);
+  assert.equal(list.body.items.find((c) => c.date === today).bonus.id, qs[2].id);
+  assert.equal(list.body.items.find((c) => c.date === tomorrow).bonus.editorialUrl, qs[1].editorialUrl);
   const prev = await admin.get(`/api/admin/challenges/${todayChallenge._id}/preview`);
   assert.equal(prev.body.challenge.questions.length, 2);
   // Question in use cannot be deleted
@@ -188,11 +197,13 @@ test('completion flow: points, duplicates, bonus, streak, badges', async () => {
   assert.equal(await M.PointsTransaction.countDocuments({ user: u3._id }), 1);
   const me = await a.get('/api/users/me/dashboard');
   assert.equal(me.body.dashboard.todayChallenge.questions.every((q) => q.completed), true);
+  assert.equal(me.body.dashboard.todayChallenge.bonus.id, qs[2].id);
   assert.equal(me.body.dashboard.user.totalPoints, 30);
   assert.equal(me.body.dashboard.rank, 1);
   assert.ok(me.body.dashboard.badges.length >= 2);
   // locked challenge: cannot swap questions or delete after completions
   assert.equal((await admin.put(`/api/admin/challenges/${todayChallenge._id}`).send({ questions: [qs[2].id, qs[3].id] })).status, 409);
+  assert.equal((await admin.put(`/api/admin/challenges/${todayChallenge._id}`).send({ bonusQuestion: qs[3].id })).status, 409);
   assert.equal((await admin.delete(`/api/admin/challenges/${todayChallenge._id}`)).status, 409);
 });
 
@@ -531,6 +542,14 @@ test('scheduled verification finds missed solves and credits Today’s Challenge
     const second = await run();
     assert.equal(second.body.credited, 0);
     assert.equal(second.body.bonusCredited, 0);
+
+    const pastDate = dates.addDays(dates.todayKey(), -2);
+    await M.DailyChallenge.create({ date: pastDate, questions: [qs[0].id, qs[1].id], bonusQuestion: qs[3].id });
+    const history = await student.get('/api/challenges/history');
+    const past = history.body.items.find((day) => day.date === pastDate);
+    assert.equal(past.questions[0].editorialUrl, qs[0].editorialUrl);
+    assert.equal(past.bonus.editorialUrl, qs[3].editorialUrl);
+    assert.equal(past.bonus.completed, false);
   } finally {
     if (priorSecret === undefined) delete process.env.CRON_SECRET;
     else process.env.CRON_SECRET = priorSecret;

@@ -66,6 +66,7 @@ const questionListQuery = z.object({
 const challengeBody = z.object({
   date: dateKey,
   questions: z.array(objectId).min(1).max(5),
+  bonusQuestion: objectId.nullable().optional(),
   published: z.boolean().optional(),
   note: optStr(300),
 }).strict();
