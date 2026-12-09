@@ -53,9 +53,9 @@ export default function Dashboard() {
     setBusyId(q.id);
     try {
       const r = await challengeApi.complete(q.id);
-      toast.success(`+${r.pointsEarned} points${r.perfectDay ? ' · Perfect day!' : ''}`);
+      toast.success(r.bonusSolved ? 'Today’s Challenge verified' : `+${r.pointsEarned} points${r.perfectDay ? ' · Perfect day!' : ''}`);
       if (r.newBadges?.length) setUnlocked(r.newBadges);
-      setUser((u) => ({ ...u, totalPoints: r.totalPoints }));
+      if (!r.bonusSolved) setUser((u) => ({ ...u, totalPoints: r.totalPoints }));
       reload(); board.reload(); heat.reload(); ach.reload();
     } catch (err) { toast.error(err.message); } finally { setBusyId(null); }
   };
@@ -71,6 +71,7 @@ export default function Dashboard() {
   const today = d?.weeklyActivity?.at(-1)?.date;
 
   const message = !d ? '' : total === 0 ? 'No challenge is published today. Watch a video solution while you wait.'
+    : d?.todayChallenge?.bonus && !d.todayChallenge.bonus.completed ? 'Today’s Challenge is unlocked.'
     : done === total ? 'All done for today. Nice work, see you tomorrow.'
       : done === 0 ? 'Two problems are waiting for you. Start with the first one.' : 'One more to go. You’re almost there.';
 
@@ -109,6 +110,12 @@ export default function Dashboard() {
                   <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
                     {qs.map((q, i) => <ChallengeCard key={q.id} question={q} index={i} busy={busyId === q.id} onComplete={complete} blocked={blocked} />)}
                   </div>
+                  {d.todayChallenge.bonus && (
+                    <div className="mt-5 max-w-xl">
+                      <h3 className="mb-3 text-lg font-semibold">Today’s Challenge</h3>
+                      <ChallengeCard question={d.todayChallenge.bonus} index={total} busy={busyId === d.todayChallenge.bonus.id} onComplete={complete} blocked={blocked} />
+                    </div>
+                  )}
                 </>
               ) : <EmptyState title="Nothing scheduled today" hint="New problems drop daily. Meanwhile, watch a video solution." action={<Button to="/videos">Browse videos</Button>} />}
           </section>

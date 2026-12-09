@@ -92,7 +92,7 @@ exports.remove = asyncHandler(async (req, res) => {
   const q = await Question.findById(id);
   if (!q) throw new AppError(404, 'Question not found', 'NOT_FOUND');
   const [inChallenge, inRoadmap] = await Promise.all([
-    DailyChallenge.exists({ questions: id }),
+    DailyChallenge.exists({ $or: [{ questions: id }, { bonusQuestion: id }] }),
     Roadmap.exists({ 'sections.topics.questions': id }),
   ]);
   if (inChallenge) throw new AppError(409, 'Question is used in a daily challenge. Remove it from the challenge first.', 'IN_USE');

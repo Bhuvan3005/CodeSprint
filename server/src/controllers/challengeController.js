@@ -1,14 +1,15 @@
-const { DailyChallenge, Completion, Question } = require('../models');
+const { DailyChallenge, Completion, Question, BonusSolve } = require('../models');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { todayKey, isValidDateKey } = require('../utils/dates');
 const { parsePage, pageMeta } = require('../utils/pagination');
-const { serializeQuestions } = require('../services/questionSerializer');
+const { serializeQuestion, serializeQuestions } = require('../services/questionSerializer');
+const { assignBonus, hasFinishedDaily } = require('../services/bonusService');
 const { getSettings } = require('../services/settingsService');
 
 const populateQuestions = { path: 'questions', populate: { path: 'videoSolution', select: 'published' } };
 
-async function shapeForStudent(challenge, userId) {
+async function shapeForStudent(challenge, userId, isToday = false) {
   let done = new Set();
   if (userId) {
     const rows = await Completion.find({ user: userId, challenge: challenge._id, voided: false }).lean();
@@ -16,7 +17,16 @@ async function shapeForStudent(challenge, userId) {
   }
   const questions = serializeQuestions(challenge.questions).map((q) => ({ ...q, completed: done.has(String(q.id)) }));
   const completedCount = questions.filter((q) => q.completed).length;
+  let bonus = null;
+  if (userId && hasFinishedDaily(challenge, done)) {
+    const question = isToday ? await assignBonus(challenge) : challenge.bonusQuestion && await Question.findById(challenge.bonusQuestion).lean();
+    if (question) {
+      const completed = !!(await BonusSolve.exists({ user: userId, challenge: challenge._id, question: question._id }));
+      if (isToday || completed) bonus = { ...serializeQuestion(question), completed, isBonus: true };
+    }
+  }
   return {
+    bonus,
     id: challenge._id, date: challenge.date, note: challenge.note, questions,
     completedCount, total: questions.length, perfect: questions.length > 0 && completedCount === questions.length,
   };
@@ -25,12 +35,12 @@ async function shapeForStudent(challenge, userId) {
 exports.today = asyncHandler(async (req, res) => {
   const date = todayKey();
   const c = await DailyChallenge.findOne({ date, published: true }).populate(populateQuestions).lean();
-  res.json({ success: true, date, challenge: c ? await shapeForStudent(c, req.user._id) : null });
+  res.json({ success: true, date, challenge: c ? await shapeForStudent(c, req.user._id, true) : null });
 });
 
 exports.history = asyncHandler(async (req, res) => {
   const { page, limit, skip } = parsePage(req.query, { defaultLimit: 10, maxLimit: 50 });
-  const filter = { published: true, date: { $lte: todayKey() } };
+  const filter = { published: true, date: { $lt: todayKey() } };
   const [rows, total] = await Promise.all([
     DailyChallenge.find(filter).sort({ date: -1 }).skip(skip).limit(limit).populate(populateQuestions).lean(),
     DailyChallenge.countDocuments(filter),
@@ -46,7 +56,7 @@ exports.byDate = asyncHandler(async (req, res) => {
   if (date > todayKey()) throw new AppError(404, 'No challenge for that date', 'NOT_FOUND');
   const c = await DailyChallenge.findOne({ date, published: true }).populate(populateQuestions).lean();
   if (!c) throw new AppError(404, 'No challenge for that date', 'NOT_FOUND');
-  res.json({ success: true, challenge: await shapeForStudent(c, req.user._id) });
+  res.json({ success: true, challenge: await shapeForStudent(c, req.user._id, date === todayKey()) });
 });
 
 // ---- Admin / editor ----
@@ -112,6 +122,7 @@ exports.update = asyncHandler(async (req, res) => {
     const settings = await getSettings();
     await validateQuestions(questions, settings.dailyQuestionCount);
     c.questions = questions;
+    if (questions.includes(String(c.bonusQuestion))) c.bonusQuestion = undefined;
   }
   if (date && date !== c.date) {
     if (!isValidDateKey(date) || date < todayKey()) throw new AppError(400, 'Invalid or past date', 'VALIDATION');
@@ -140,3 +151,5 @@ exports.preview = asyncHandler(async (req, res) => {
   if (!c) throw new AppError(404, 'Challenge not found', 'NOT_FOUND');
   res.json({ success: true, challenge: await shapeForStudent(c, null) });
 });
+
+exports.shapeForStudent = shapeForStudent;

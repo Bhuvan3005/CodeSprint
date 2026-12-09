@@ -45,7 +45,7 @@ exports.overview = asyncHandler(async (_req, res) => {
       { $lookup: { from: 'questions', localField: '_id', foreignField: '_id', as: 'q' } }, { $unwind: '$q' },
       { $project: { _id: 0, id: '$_id', title: '$q.title', difficulty: '$q.difficulty', completions: 1 } },
     ]),
-    User.find(STUDENT_FILTER).sort({ createdAt: -1 }).limit(6).select('name email college createdAt').lean(),
+    User.find(STUDENT_FILTER).sort({ createdAt: -1 }).limit(6).select('name email createdAt').lean(),
     dailySeries(7),
   ]);
   res.json({
@@ -60,7 +60,7 @@ exports.overview = asyncHandler(async (_req, res) => {
 exports.analytics = asyncHandler(async (req, res) => {
   const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 7), 90);
   const from = new Date(Date.now() - days * 86400000);
-  const [series, byDifficulty, byTopic, signups, pointsByType, topColleges] = await Promise.all([
+  const [series, byDifficulty, byTopic, signups, pointsByType] = await Promise.all([
     dailySeries(days),
     Completion.aggregate([{ $match: { voided: false } }, { $group: { _id: '$difficulty', count: { $sum: 1 } } }]),
     Completion.aggregate([
@@ -74,10 +74,6 @@ exports.analytics = asyncHandler(async (req, res) => {
       { $sort: { _id: 1 } },
     ]),
     PointsTransaction.aggregate([{ $group: { _id: '$type', points: { $sum: '$points' }, count: { $sum: 1 } } }, { $sort: { points: -1 } }]),
-    User.aggregate([
-      { $match: { ...STUDENT_FILTER, college: { $ne: null } } },
-      { $group: { _id: '$college', students: { $sum: 1 }, points: { $sum: '$totalPoints' } } }, { $sort: { students: -1 } }, { $limit: 8 },
-    ]),
   ]);
   const [students, perfectToday, challengesToday] = await Promise.all([
     User.countDocuments(STUDENT_FILTER),
@@ -92,7 +88,6 @@ exports.analytics = asyncHandler(async (req, res) => {
       completionsByTopic: byTopic.map((t) => ({ topic: t._id, count: t.count })),
       signups: signups.map((s) => ({ date: s._id, count: s.count })),
       pointsByType: pointsByType.map((p) => ({ type: p._id, points: p.points, count: p.count })),
-      colleges: topColleges.map((c) => ({ college: c._id, students: c.students, points: c.points })),
       totals: { students, perfectDaysToday: perfectToday[0] ? perfectToday[0].n : 0, challengeToday: !!challengesToday },
     },
   });
@@ -106,7 +101,7 @@ exports.students = asyncHandler(async (req, res) => {
   filter.role = req.query.role || { $in: ['STUDENT', 'EDITOR'] };
   if (req.query.search) {
     const rx = new RegExp(escapeRegex(req.query.search), 'i');
-    filter.$or = [{ name: rx }, { email: rx }, { college: rx }, { leetcodeUsername: rx }];
+    filter.$or = [{ name: rx }, { email: rx }, { leetcodeUsername: rx }];
   }
   const [users, total] = await Promise.all([
     User.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
@@ -117,7 +112,7 @@ exports.students = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     items: users.map((u) => ({
-      id: u._id, name: u.name, email: u.email, college: u.college, leetcodeUsername: u.leetcodeUsername, role: u.role,
+      id: u._id, name: u.name, email: u.email, leetcodeUsername: u.leetcodeUsername, role: u.role,
       status: u.status, createdAt: u.createdAt, totalCompleted: u.totalCompleted, totalPoints: u.totalPoints,
       currentStreak: effectiveCurrent(sMap.get(String(u._id))),
     })),
@@ -179,7 +174,7 @@ exports.leaderboardStats = asyncHandler(async (_req, res) => {
   const [totals, ledger, topUsers] = await Promise.all([
     User.aggregate([{ $match: STUDENT_FILTER }, { $group: { _id: null, students: { $sum: 1 }, points: { $sum: '$totalPoints' }, completed: { $sum: '$totalCompleted' } } }]),
     PointsTransaction.countDocuments(),
-    User.find({ ...STUDENT_FILTER, status: 'active' }).sort({ totalPoints: -1 }).limit(5).select('name college totalPoints').lean(),
+    User.find({ ...STUDENT_FILTER, status: 'active' }).sort({ totalPoints: -1 }).limit(5).select('name totalPoints').lean(),
   ]);
   res.json({ success: true, stats: { ...(totals[0] || { students: 0, points: 0, completed: 0 }), ledgerEntries: ledger, topUsers } });
 });
@@ -191,7 +186,7 @@ exports.completions = asyncHandler(async (req, res) => {
   if (req.query.user) filter.user = req.query.user;
   const [items, total] = await Promise.all([
     Completion.find(filter).sort({ completedAt: -1 }).skip(skip).limit(limit)
-      .populate('user', 'name email college').populate('question', 'title slug difficulty').lean(),
+      .populate('user', 'name email').populate('question', 'title slug difficulty').lean(),
     Completion.countDocuments(filter),
   ]);
   res.json({ success: true, items, pagination: pageMeta(page, limit, total) });

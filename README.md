@@ -4,8 +4,8 @@ A full-stack platform where college students across India practise Data Structur
 
 | Layer | Tech |
 |---|---|
-| Frontend (`client/`) | React 18, Vite, Tailwind CSS, React Router, Axios, Lucide, Recharts → **Netlify** |
-| Backend (`server/`) | Node.js, Express 4, Mongoose, JWT (HTTP-only cookie), bcrypt, Zod → **Netlify Functions** |
+| Frontend (`client/`) | React 18, Vite, Tailwind CSS, React Router, Axios, Lucide, Recharts → **Vercel** |
+| Backend (`server/`) | Node.js, Express 4, Mongoose, JWT (HTTP-only cookie), bcrypt, Zod → **Vercel Functions** |
 | Database | **MongoDB Atlas** |
 | Videos | **Cloudinary** (signed direct uploads; only metadata + URLs live in MongoDB) |
 
@@ -14,11 +14,11 @@ A full-stack platform where college students across India practise Data Structur
 ## 1. What's implemented
 
 **Student app** - `/dashboard` `/daily-challenges` `/leaderboard` `/videos` `/profile` (+ public `/profile/:id`, `/videos/:question-slug`)
-- Sign in with Google, complete your profile (college, graduation year, LeetCode username), edit your profile, and log out.
+- Sign in with Google, complete your profile (college, graduation year, LeetCode username), edit your profile, and log out. College is entered during registration and stored privately.
 - Dashboard: streaks, points, rank, today's two challenges, activity heatmap and achievements.
-- Daily challenges: *Solve* opens LeetCode in a new tab; completion is verified against the student's public LeetCode profile. History of previous days.
+- Daily challenges: *Solve* opens LeetCode in a new tab; completion is verified against the student's public LeetCode profile. The Editorials section includes direct problem and editorial links for current and past questions.
 - Streak engine + GitHub-style heatmap, monthly activity, longest streak.
-- Leaderboards: Global / Weekly / Monthly / College-wise, podium for top 3, search, pagination, "your position".
+- Leaderboards: Global / Weekly / Monthly / Today’s Challenge, podium for top 3, search, pagination, "your position".
 - Video library: search, difficulty and topic filters, player with clickable chapters, related solutions. Unpublished videos are 404 to students.
 
 **Host / editor panel** - `/admin` (ADMIN and EDITOR only)
@@ -101,36 +101,21 @@ Use Continue with Google at `/login`. To reach `/admin`, use the verified Google
 ```bash
 cd server && npm test
 ```
-Uses the MongoDB deployment configured by `MONGODB_URI` in a disposable test environment. The suite drops the `codesprint_test` database before and after each run. It exercises: registration/role-escalation attempts, CSRF header, RBAC, question CRUD + filters, challenge validation, completion flow, duplicate/concurrent completions, points maths, streak maths (consecutive/gap/milestone), video publish gating, roadmaps, leaderboards (ordering, search rank, weekly, college), voiding, competition reset, role/suspension, configurable scoring, public profile privacy, password reset.
+Uses the MongoDB deployment configured by `MONGODB_URI` in a disposable test environment. The suite drops the `codesprint_test` database before and after each run. It exercises: registration/role-escalation attempts, CSRF header, RBAC, question CRUD + filters, challenge validation, completion flow, duplicate/concurrent completions, points maths, streak maths (consecutive/gap/milestone), video publish gating, roadmaps, leaderboards (ordering, search rank, weekly, Today’s Challenge), voiding, competition reset, role/suspension, configurable scoring, public profile privacy, password reset.
 
 ---
 
 ## 5. Publish to GitHub and deploy
 
-### Push to GitHub
+### Deploy on Vercel
 
-Create an empty GitHub repository. From the project root, run these commands with its URL.
+1. Import [CodeSprint](https://github.com/Bhuvan3005/CodeSprint) into Vercel with the repository root as the Root Directory. Leave the build and routing settings to the root `vercel.json`.
+2. Set the Production environment variables from `server/.env.example`. Use the new MongoDB replica set URI for `MONGODB_URI`, the public Vercel HTTPS origin for `CLIENT_URL`, and a random secret for `CRON_SECRET`. Set `AUTO_INDEX=true` to create indexes on the new database. Keep `VITE_API_URL` unset for same-origin API requests.
+3. Enable MongoDB access for the deployment. Deploy and check `/api/health`, Google sign-in and the Cron Jobs page. The native two-hour schedule requires Vercel Pro or Enterprise.
 
-```bash
-git init -b main
-git add .
-git status --short
-git commit -m "Initial CodeSprint setup"
-git remote add origin https://github.com/YOUR-ACCOUNT/YOUR-REPO.git
-git push -u origin main
-```
+The job checks the current and previous challenge day against each active student?s recent public LeetCode submissions. Students can use **I solved it** for immediate verification. Today’s Challenge rotates through the question bank and unlocks after a student completes every regular problem. It requires at least one additional question in the bank. Each verified bonus adds one point to the Today’s Challenge leaderboard.
 
-The repository includes both lockfiles and the `.env.example` templates. Git ignores local credentials, dependencies, builds and database files.
-
-### Deploy on Netlify
-
-1. Import this GitHub repository into Netlify with the repository root as the Base directory. The committed `netlify.toml` builds React and deploys the Express function. It routes `/api/*` to Express and serves React routes such as `/register`.
-2. Allow the function to reach MongoDB Atlas. Set `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the Netlify Production environment with Functions scope. Set `CLIENT_URL` to the public Netlify HTTPS origin. For a fresh database, set `AUTO_INDEX=true`. Leave `VITE_API_URL` and `CODESPRINT_API_ORIGIN` unset.
-3. Deploy and check `/api/health`, registration, and login. To add sample content, run `npm run seed` from `server` with the target MongoDB environment configured.
-
-Netlify runs the daily solve sync at 5:30 a.m. IST (00:00 UTC). It checks the previous CodeSprint challenge day and credits accepted submissions visible on linked public LeetCode profiles. Students can still use **I solved it** for immediate verification. The scheduler invokes a Netlify Background Function at `CLIENT_URL`, so the first configured origin must point to the production Netlify site.
-
-**Google sign-in:** create a Web application OAuth client in Google Cloud. Add the frontend's callback to its authorized redirect URIs, for example `http://localhost:5173/api/auth/google/callback` for Vite or `https://YOUR-SITE.netlify.app/api/auth/google/callback` for Netlify. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the Express environment. The first origin in `CLIENT_URL` must match the callback origin, and the frontend must proxy `/api` to Express. New Google users complete their student profile before they get an app session. Existing accounts can switch to Google using a matching verified Gmail or Google Workspace address. The old password and active sessions are retired when the account is linked.
+**Google sign-in:** create a Web application OAuth client in Google Cloud. Add the frontend's callback to its authorized redirect URIs, for example `http://localhost:5173/api/auth/google/callback` for Vite or `https://YOUR-SITE.vercel.app/api/auth/google/callback` for Vercel. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the Express environment. The first origin in `CLIENT_URL` must match the callback origin, and the frontend must proxy `/api` to Express. New Google users complete their student profile before they get an app session. Existing accounts can switch to Google using a matching verified Gmail or Google Workspace address. The old password and active sessions are retired when the account is linked.
 
 **Cloudinary:** create a free account, copy cloud name/key/secret into the server env. Uploads go browser → Cloudinary using a signature minted by `POST /api/admin/videos/signature` (staff only). The secret never reaches the browser.
 
@@ -145,7 +130,7 @@ Lists are paginated with `?page=&limit=` and return `{ items, pagination: { page
 **Questions** `GET /questions?search&difficulty&topic` · `GET /questions/:idOrSlug`
 **Challenges** `GET /challenges/today` · `GET /challenges/history` · `GET /challenges/:date` (never future dates)
 **Completions** `POST /completions {questionId}` · `GET /completions/me`
-**Leaderboard** `GET /leaderboard/{global|weekly|monthly|college}?search&college&page&limit` · `GET /leaderboard/colleges`
+**Leaderboard** `GET /leaderboard/{global|weekly|monthly|challenge}?search&page&limit`
 **Videos** `GET /videos?search&difficulty&topic&roadmap` · `GET /videos/:idOrQuestionSlug` (published only)
 **Roadmaps** `GET /roadmaps` · `GET /roadmaps/:id` · `GET /roadmaps/:id/progress` · `PUT /roadmaps/:id/progress {questionId, done}`
 

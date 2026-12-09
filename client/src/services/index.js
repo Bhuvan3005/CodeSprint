@@ -32,7 +32,6 @@ export const challengeApi = {
 
 export const leaderboardApi = {
   board: (tab, p) => api.get(`/leaderboard/${tab}${qs(p)}`),
-  colleges: () => api.get('/leaderboard/colleges'),
 };
 
 export const videoApi = {

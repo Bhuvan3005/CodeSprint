@@ -63,7 +63,7 @@ export default function StudentLayout() {
 
         <div className="mx-4 mt-auto flex items-center gap-3 rounded-2xl bg-white/[0.04] p-3">
           <Avatar name={user?.name} seed={user?.id} size={36} src={assetUrl(user?.avatarUrl)} />
-          <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium text-white">{user?.name}</div><div className="truncate text-xs text-zinc-500">{user?.college || user?.role}</div></div>
+          <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium text-white">{user?.name}</div><div className="truncate text-xs text-zinc-500">{user?.role}</div></div>
           <button onClick={out} aria-label="Log out" className="rounded-lg p-2 text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-white"><LogOut size={16} /></button>
         </div>
       </aside>

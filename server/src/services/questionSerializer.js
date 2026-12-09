@@ -5,6 +5,7 @@ function serializeQuestion(q) {
     title: q.title,
     slug: q.slug,
     leetcodeUrl: q.leetcodeUrl,
+    editorialUrl: `https://leetcode.com/problems/${encodeURIComponent(q.slug)}/editorial/`,
     number: q.number,
     difficulty: q.difficulty,
     topics: q.topics,

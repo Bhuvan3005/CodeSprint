@@ -33,7 +33,6 @@ export default function Students() {
 
   const cols = [
     { key: 'name', label: 'Student', render: (s) => (<div className="min-w-0"><Link to={`/profile/${s.id}`} className="font-semibold text-white hover:text-brand-400">{s.name}</Link><div className="truncate text-xs text-slate-500">{s.email}</div></div>) },
-    { key: 'college', label: 'College', render: (s) => <span className="text-slate-300">{s.college || '-'}</span> },
     { key: 'lc', label: 'LeetCode', render: (s) => s.leetcodeUsername ? <a className="text-brand-400 hover:underline" href={`https://leetcode.com/u/${encodeURIComponent(s.leetcodeUsername)}/`} target="_blank" rel="noopener noreferrer">{s.leetcodeUsername}</a> : <span className="text-slate-600">-</span> },
     { key: 'createdAt', label: 'Joined', render: (s) => formatDate(s.createdAt) },
     { key: 'totalCompleted', label: 'Solved', className: 'text-right tabular-nums' },
@@ -51,7 +50,7 @@ export default function Students() {
     <div className="page">
       <PageHeader title="Students" subtitle="Everyone who has joined CodeSprint." />
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_200px]">
-        <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input className="input !pl-9" placeholder="Search name, email, college or LeetCode…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search students" /></div>
+        <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input className="input !pl-9" placeholder="Search name, email or LeetCode…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search students" /></div>
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option></select>
       </div>
       {error ? <ErrorState error={error} onRetry={reload} /> : loading && !data ? <Skeleton className="h-72" /> : (<><DataTable columns={cols} rows={data.items} empty="No students match." /><Pagination pagination={data.pagination} onPage={setPage} /></>)}

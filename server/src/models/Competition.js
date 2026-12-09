@@ -9,7 +9,7 @@ const schema = new mongoose.Schema({
   // Standings frozen when a period closes, so history survives resets.
   finalStandings: [{
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-    name: String, college: String, points: Number, rank: Number,
+    name: String, points: Number, rank: Number,
   }],
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });

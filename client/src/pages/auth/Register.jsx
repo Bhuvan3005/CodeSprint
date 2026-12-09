@@ -5,7 +5,6 @@ import { authApi } from '../../services';
 import { Field, Spinner } from '../../components/common/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { COLLEGES } from '../../utils/format';
 
 import Button from '../../components/common/Button';
 const thisYear = new Date().getFullYear();
@@ -45,10 +44,7 @@ export default function Register() {
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field label="Full name" error={errors.name}><input className="input" required autoComplete="name" value={form.name} onChange={set('name')} /></Field>
         <Field label="College" error={errors.college}>
-          <select className="input" required value={form.college} onChange={set('college')}>
-            <option value="" disabled>Select your college</option>
-            {COLLEGES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          <input className="input" required minLength={2} maxLength={120} autoComplete="organization" value={form.college} onChange={set('college')} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Graduation year" error={errors.graduationYear}>

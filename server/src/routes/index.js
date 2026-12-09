@@ -1,4 +1,7 @@
 const express = require('express');
+const { createHash, timingSafeEqual } = require('node:crypto');
+const asyncHandler = require('../utils/asyncHandler');
+const { syncDailyChallenges } = require('../services/dailySync');
 const { z } = require('zod');
 const s = require('../validators/schemas');
 const { validate, validObjectId } = require('../middleware/validate');
@@ -21,6 +24,17 @@ const q = (schema) => validate({ query: schema });
 const b = (schema) => validate({ body: schema });
 
 router.get('/health', (_req, res) => res.json({ success: true, status: 'ok', time: new Date().toISOString() }));
+
+router.get('/cron/solve-sync', asyncHandler(async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  const hash = (value) => createHash('sha256').update(value).digest();
+  if (req.method !== 'GET' || !secret || !timingSafeEqual(hash(req.get('authorization') || ''), hash(`Bearer ${secret}`))) {
+    return res.status(401).json({ success: false });
+  }
+  res.set('Cache-Control', 'no-store');
+  const result = await syncDailyChallenges();
+  res.status(result.failed ? 503 : 200).json({ success: result.failed === 0, ...result });
+}));
 
 // ---------- Auth ----------
 router.post('/auth/register', authLimiter, b(s.register), auth.register);
@@ -63,8 +77,7 @@ router.get('/completions/me', authenticate, completions.mine);
 router.get('/leaderboard/global', optionalAuth, q(s.boardQuery), leaderboard.global);
 router.get('/leaderboard/weekly', optionalAuth, q(s.boardQuery), leaderboard.weekly);
 router.get('/leaderboard/monthly', optionalAuth, q(s.boardQuery), leaderboard.monthly);
-router.get('/leaderboard/college', optionalAuth, q(s.boardQuery), leaderboard.college);
-router.get('/leaderboard/colleges', leaderboard.colleges);
+router.get('/leaderboard/challenge', optionalAuth, q(s.boardQuery), leaderboard.challenge);
 
 // ---------- Videos (published only) ----------
 router.get('/videos', authenticate, q(s.videoListQuery), videos.list);

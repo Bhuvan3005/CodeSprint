@@ -5,7 +5,7 @@ const POINTS = [
   ['bg-mic-orange', 'A fresh pair of LeetCode problems every day'],
   ['bg-mic-amber', 'Points, streaks and badges that reward consistency'],
   ['bg-mic-green', 'Video walkthroughs with chapters'],
-  ['bg-mic-blue', 'College-wise and global leaderboards'],
+  ['bg-mic-blue', 'Global and challenge leaderboards'],
 ];
 
 function BrandPanel() {

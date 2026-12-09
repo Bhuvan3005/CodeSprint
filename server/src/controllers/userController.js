@@ -1,12 +1,12 @@
 const mongoose = require('mongoose');
-const { User, DailyChallenge, Completion, Roadmap, RoadmapProgress, Avatar } = require('../models');
+const { User, DailyChallenge, Roadmap, RoadmapProgress, Avatar } = require('../models');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { todayKey, addDays } = require('../utils/dates');
 const streakService = require('../services/streakService');
 const badgeService = require('../services/badgeService');
 const { globalRank } = require('../services/leaderboardService');
-const { serializeQuestions } = require('../services/questionSerializer');
+const { shapeForStudent } = require('./challengeController');
 
 exports.getMe = asyncHandler(async (req, res) => res.json({ success: true, user: req.user.toSelf() }));
 
@@ -60,15 +60,7 @@ exports.dashboard = asyncHandler(async (req, res) => {
     Roadmap.find({ published: true }).sort({ order: 1 }).lean(),
   ]);
 
-  let todayChallenge = null;
-  if (challenge) {
-    const done = await Completion.find({ user: user._id, challenge: challenge._id, voided: false }).lean();
-    const doneSet = new Set(done.map((c) => String(c.question)));
-    todayChallenge = {
-      date: challenge.date, note: challenge.note,
-      questions: serializeQuestions(challenge.questions).map((q) => ({ ...q, completed: doneSet.has(String(q.id)) })),
-    };
-  }
+  const todayChallenge = challenge ? await shapeForStudent(challenge, user._id, true) : null;
 
   const week = [];
   const byDate = new Map(heatmapWeek.map((h) => [h.date, h.count]));

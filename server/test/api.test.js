@@ -153,6 +153,8 @@ test('student sees today only, scheduled challenges are hidden', async () => {
   await a.post('/api/auth/login').send({ email: 's1@test.dev', password: 'Passw0rd!x' });
   const t = await a.get('/api/challenges/today');
   assert.equal(t.body.challenge.questions.length, 2);
+  assert.equal(t.body.challenge.bonus, null);
+  assert.equal(t.body.challenge.questions[0].editorialUrl, "https://leetcode.com/problems/two-sum/editorial/");
   assert.equal(t.body.challenge.questions[0].completed, false);
   assert.equal((await a.get(`/api/challenges/${dates.addDays(dates.todayKey(), 1)}`)).status, 404);
   assert.equal((await a.get(`/api/challenges/${dates.todayKey()}`)).status, 200);
@@ -292,7 +294,7 @@ test('roadmaps: admin CRUD, publish gating, student progress', async () => {
   assert.equal((await admin.post('/api/admin/roadmaps').send({ title: 'Bad', sections: [{ title: 'S', topics: [{ title: 'T', questions: [new mongoose.Types.ObjectId().toString()] }] }] })).status, 400);
 });
 
-test('leaderboards: global order, weekly, college, search, pagination, no client writes', async () => {
+test('leaderboards: global order, weekly, private college, search, pagination, no client writes', async () => {
   const st = agent();
   await st.post('/api/auth/login').send({ email: 's1@test.dev', password: 'Passw0rd!x' });
   const g = await st.get('/api/leaderboard/global?limit=2');
@@ -310,10 +312,10 @@ test('leaderboards: global order, weekly, college, search, pagination, no client
   assert.equal(w.body.items[0].points, 55);
   assert.equal(w.body.items[0].currentStreak, 7);
   assert.equal((await st.get('/api/leaderboard/monthly')).body.items.length >= 2, true);
-  const col = await st.get('/api/leaderboard/college');
-  assert.equal(col.body.college, 'IIT Bombay');
-  assert.ok(col.body.items.every((i) => i.college === 'IIT Bombay'));
-  assert.equal((await agent().get('/api/leaderboard/colleges')).body.items.length >= 2, true);
+  assert.equal((await M.User.findOne({ email: 's1@test.dev' }).select('+college')).college, 'IIT Bombay');
+  assert.ok(g.body.items.every((i) => !Object.hasOwn(i, 'college')));
+  assert.equal((await st.get('/api/leaderboard/college')).status, 404);
+  assert.equal((await agent().get('/api/leaderboard/colleges')).status, 404);
   // there is no endpoint allowing a client to set points
   assert.equal((await st.put('/api/users/me').send({ totalPoints: 99999 })).status, 400);
   assert.equal((await st.post('/api/admin/points/adjust').send({})).status, 403);
@@ -500,4 +502,37 @@ test('Google sign-in requires verified identity and a completed student profile'
   assert.equal(linked.body.user.id, existing.body.user.id);
   await legacy.get('/api/auth/me').expect(401);
   await legacy.post('/api/auth/login').send({ email: identity.email, password }).expect(401);
+});
+
+test('scheduled verification finds missed solves and credits Today’s Challenge once', async () => {
+  const student = agent();
+  assert.equal((await student.post('/api/auth/register').send(reg(101))).status, 201);
+
+  const priorSecret = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'cron-test-secret';
+  try {
+    assert.equal((await agent().get('/api/cron/solve-sync')).status, 401);
+    const run = () => request(app).get('/api/cron/solve-sync').set('Authorization', 'Bearer cron-test-secret');
+    const first = await run();
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    assert.ok(first.body.credited >= 2);
+    assert.ok(first.body.bonusCredited >= 1);
+    const result = await student.get('/api/challenges/today');
+    assert.equal(result.body.challenge.completedCount, 2);
+    assert.equal(result.body.challenge.bonus.completed, true);
+    assert.equal((await student.post('/api/completions').send({ questionId: result.body.challenge.bonus.id })).status, 409);
+    const board = await student.get('/api/leaderboard/challenge?search=Student%20101');
+    assert.equal(board.status, 200, JSON.stringify(board.body));
+    assert.equal(board.body.items[0].points, 1);
+    const dashboard = await student.get('/api/users/me/dashboard');
+    const settings = await M.Setting.findOne();
+    assert.equal(dashboard.body.dashboard.user.totalPoints,
+      settings.scoring.firstQuestion + settings.scoring.secondQuestion + settings.scoring.bothBonus);
+    const second = await run();
+    assert.equal(second.body.credited, 0);
+    assert.equal(second.body.bonusCredited, 0);
+  } finally {
+    if (priorSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = priorSecret;
+  }
 });

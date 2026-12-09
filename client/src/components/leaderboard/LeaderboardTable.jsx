@@ -23,7 +23,6 @@ export function Podium({ rows, showCompleted }) {
           </div>
           <div className="w-full min-w-0">
             <div className="truncate text-sm font-bold text-white sm:text-base">{o.r.name}</div>
-            <div className="truncate text-[11px] text-slate-400 sm:text-xs">{o.r.college || '-'}</div>
           </div>
           <div className={cn('text-lg font-extrabold tabular-nums sm:text-2xl', podium[o.i].tone)}>{o.r.points}<span className="ml-1 text-[10px] font-medium text-slate-500">pts</span></div>
           <div className="text-[11px] text-slate-500">{podium[o.i].label}{showCompleted ? ` · ${o.r.questionsCompleted} solved` : ''}</div>
@@ -41,7 +40,6 @@ export function LeaderboardTable({ rows, meId }) {
           <thead>
             <tr className="border-b border-ink-500/60 text-left text-xs uppercase tracking-wider text-slate-400">
               <th className="px-4 py-3 font-semibold">Rank</th><th className="px-4 py-3 font-semibold">Student</th>
-              <th className="hidden px-4 py-3 font-semibold md:table-cell">College</th>
               <th className="px-4 py-3 text-right font-semibold">Points</th>
               <th className="px-4 py-3 text-right font-semibold">Solved</th>
               <th className="px-4 py-3 text-right font-semibold">Streak</th>
@@ -60,7 +58,6 @@ export function LeaderboardTable({ rows, meId }) {
                     <span className="font-semibold text-slate-100">{r.name}{r.userId === meId && <span className="ml-2 rounded bg-brand-500/20 px-1.5 py-0.5 text-[10px] text-brand-400">YOU</span>}</span>
                   </Link>
                 </td>
-                <td className="hidden max-w-[220px] truncate px-4 py-3 text-slate-400 md:table-cell">{r.college || '-'}</td>
                 <td className="px-4 py-3 text-right font-bold tabular-nums text-white">{r.points}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-slate-300">{r.questionsCompleted}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-slate-300">

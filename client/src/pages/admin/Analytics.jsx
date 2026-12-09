@@ -24,7 +24,6 @@ export default function Analytics() {
             <Panel title="Completions by difficulty">{a.completionsByDifficulty.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">No completions yet.</p> : (<><DifficultyPie data={a.completionsByDifficulty} />
               <div className="flex justify-center gap-4 text-xs text-slate-400">{a.completionsByDifficulty.map((d) => <span key={d.difficulty}>{d.difficulty}: <b className="text-white">{d.count}</b></span>)}</div></>)}</Panel>
             <Panel title="Popular topics">{a.completionsByTopic.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">No data yet.</p> : <HBar data={a.completionsByTopic} labelKey="topic" />}</Panel>
-            <Panel title="Top colleges by students">{a.colleges.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">No data yet.</p> : <HBar data={a.colleges} labelKey="college" valueKey="students" />}</Panel>
           </div>
           <Panel title="Points issued by type" hint="Server-calculated ledger totals">
             {a.pointsByType.length === 0 ? <p className="text-sm text-slate-500">No points awarded yet.</p> : (

@@ -26,7 +26,6 @@ const reset = z.object({ token: z.string().min(20).max(200), email: z.string().t
 
 const updateMe = z.object({
   name: str(2, 80).optional(),
-  college: str(2, 120).optional(),
   graduationYear: year.optional(),
   leetcodeUsername: leetcodeUsername.optional(),
   bio: optStr(280),
@@ -120,7 +119,6 @@ const roadmapProgressBody = z.object({ questionId: objectId, done: z.boolean() }
 const boardQuery = z.object({
   ...pageQuery,
   search: z.string().trim().max(80).optional(),
-  college: z.string().trim().max(120).optional(),
 });
 
 const statusBody = z.object({ status: z.enum(['active', 'suspended']) }).strict();

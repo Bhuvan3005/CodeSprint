@@ -9,7 +9,7 @@ const userSchema = new mongoose.Schema({
   googleSubject: { type: String, unique: true, sparse: true, select: false },
   role: { type: String, enum: Object.values(ROLES), default: ROLES.STUDENT, index: true },
   status: { type: String, enum: ['active', 'suspended'], default: 'active', index: true },
-  college: { type: String, trim: true, maxlength: 120, index: true },
+  college: { type: String, trim: true, maxlength: 120, select: false },
   graduationYear: { type: Number, min: 2000, max: 2100 },
   leetcodeUsername: { type: String, trim: true, maxlength: 40 },
   bio: { type: String, maxlength: 280, default: '' },
@@ -29,7 +29,6 @@ const userSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 userSchema.index({ name: 'text' });
-userSchema.index({ college: 1, totalPoints: -1 });
 userSchema.index({ totalPoints: -1, totalCompleted: -1 });
 userSchema.index({ createdAt: -1 });
 
@@ -37,7 +36,6 @@ userSchema.methods.toPublic = function toPublic() {
   return {
     id: this._id,
     name: this.name,
-    college: this.college,
     graduationYear: this.graduationYear,
     leetcodeUsername: this.leetcodeUsername,
     bio: this.bio,

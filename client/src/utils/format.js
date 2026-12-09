@@ -6,13 +6,6 @@ export const cn = (...c) => c.filter(Boolean).join(' ');
 export const TOPICS = ['Arrays', 'Strings', 'Hashing', 'Two Pointers', 'Sliding Window', 'Binary Search', 'Linked Lists',
   'Stacks', 'Queues', 'Trees', 'Graphs', 'Greedy', 'Backtracking', 'Dynamic Programming', 'Heaps', 'Tries', 'Bit Manipulation'];
 export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
-export const COLLEGES = [
-  'IIT Bombay', 'IIT Delhi', 'IIT Madras', 'IIT Kanpur', 'IIT Kharagpur', 'NIT Trichy', 'NIT Surathkal', 'NIT Warangal',
-  'BITS Pilani', 'IIIT Hyderabad', 'IIIT Delhi', 'VIT Vellore', 'VIT Chennai', 'SRM Institute of Science and Technology',
-  'Manipal Institute of Technology', 'Delhi Technological University', 'NSUT Delhi', 'PSG College of Technology',
-  'College of Engineering Pune', 'Jadavpur University', 'Anna University', 'Amity University', 'Other',
-];
-
 export const difficultyStyle = {
   Easy: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
   Medium: 'bg-amber-500/10 text-amber-300 border-amber-500/30',

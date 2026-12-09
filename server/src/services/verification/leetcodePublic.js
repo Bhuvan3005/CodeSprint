@@ -45,28 +45,34 @@ async function usernameExists(username) {
   return exists;
 }
 
-async function acceptedOnDate(username, date) {
+async function acceptedByDate(username) {
   const { exists, submissions } = await fetcher(username);
   if (!exists) {
     throw new AppError(422, `LeetCode user "${username}" was not found. Check your username in your profile.`, 'LEETCODE_USER_NOT_FOUND');
   }
-  const accepted = new Map();
+  const byDate = new Map();
   for (const submission of submissions) {
     const timestamp = Number(submission.timestamp);
-    if (DateTime.fromSeconds(timestamp, { zone: env.PLATFORM_TIMEZONE }).toISODate() === date) {
-      accepted.set(submission.titleSlug, {
-        method: 'LEETCODE_PUBLIC', status: 'verified', evidence: { titleSlug: submission.titleSlug, timestamp },
-      });
-    }
+    if (!Number.isFinite(timestamp) || timestamp <= 0) continue;
+    const date = DateTime.fromSeconds(timestamp, { zone: env.PLATFORM_TIMEZONE }).toISODate();
+    if (!date) continue;
+    if (!byDate.has(date)) byDate.set(date, new Map());
+    byDate.get(date).set(submission.titleSlug, {
+      method: 'LEETCODE_PUBLIC', status: 'verified', evidence: { titleSlug: submission.titleSlug, timestamp },
+    });
   }
-  return accepted;
+  return byDate;
+}
+
+async function acceptedOnDate(username, date) {
+  return (await acceptedByDate(username)).get(date) || new Map();
 }
 
 module.exports = {
   method: 'LEETCODE_PUBLIC',
   setFetcher,
   usernameExists,
-  acceptedOnDate,
+  acceptedByDate,
 
   /** Accepted submission of this problem made on the challenge date (platform timezone). */
   async verify({ user, question, date }) {

@@ -34,6 +34,7 @@ export default function ChallengeCard({ question: q, onComplete, busy, readOnly,
       <div className="flex flex-1 flex-col px-3 pb-2 pt-4">
         {q.topics?.length > 0 && <div className="flex items-center gap-1.5 text-xs text-zinc-500"><Tag size={12} />{q.topics.slice(0, 3).join(' · ')}</div>}
         <div className="mt-1.5 flex items-start justify-between gap-3">
+          {q.isBonus && <span className="sr-only">Today’s Challenge</span>}
           <h3 className={cn('text-lg font-semibold leading-snug', q.completed && 'text-zinc-400')}>{q.title}</h3>
           <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-xs text-zinc-400"><Clock size={13} />~{q.recommendedMinutes} min</span>
         </div>
@@ -43,7 +44,10 @@ export default function ChallengeCard({ question: q, onComplete, busy, readOnly,
         {!readOnly && (
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
             {q.completed ? (
-              <span className="text-sm font-medium text-emerald-400">Done · verified on LeetCode</span>
+              <>
+                <span className="text-sm font-medium text-emerald-400">Done · verified on LeetCode</span>
+                <a className="rounded-lg px-3 py-2 text-sm text-brand-300 hover:underline focus-visible:outline" href={q.leetcodeUrl} target="_blank" rel="noopener noreferrer">Open problem</a>
+              </>
             ) : (
               <>
                 <Button href={q.leetcodeUrl} target="_blank" variant="primary">Solve <ExternalLink size={14} /></Button>

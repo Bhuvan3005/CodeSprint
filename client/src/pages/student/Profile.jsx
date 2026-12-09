@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Avatar, ErrorState, Field, Modal, PageHeader, Skeleton, Spinner, StatCard } from '../../components/common/ui';
 import Heatmap from '../../components/dashboard/Heatmap';
-import { COLLEGES, assetUrl } from '../../utils/format';
+import { assetUrl } from '../../utils/format';
 
 import Button from '../../components/common/Button';
 
@@ -62,7 +62,7 @@ function PhotoPicker({ name, seed, current, photo, removed, onPick, onRemove, on
 function EditProfile({ open, onClose }) {
   const { user, setUser } = useAuth();
   const toast = useToast();
-  const [f, setF] = useState({ name: user.name, college: user.college || '', graduationYear: user.graduationYear || '', leetcodeUsername: user.leetcodeUsername || '', bio: user.bio || '' });
+  const [f, setF] = useState({ name: user.name, graduationYear: user.graduationYear || '', leetcodeUsername: user.leetcodeUsername || '', bio: user.bio || '' });
   const [busy, setBusy] = useState(false);
   const [errs, setErrs] = useState({});
   const [photo, setPhoto] = useState(null);
@@ -89,7 +89,6 @@ function EditProfile({ open, onClose }) {
         <PhotoPicker name={f.name} seed={user.id} current={user.avatarUrl} photo={photo} removed={removed}
           onPick={(d) => { setPhoto(d); setRemoved(false); }} onRemove={() => { setPhoto(null); setRemoved(true); }} onError={(m) => setErrs({ form: m })} />
         <Field label="Name" error={errs.name}><input className="input" value={f.name} onChange={set('name')} /></Field>
-        <Field label="College" error={errs.college}><select className="input" value={f.college} onChange={set('college')}>{COLLEGES.map((c) => <option key={c}>{c}</option>)}</select></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Graduation year" error={errs.graduationYear}><input className="input" type="number" value={f.graduationYear} onChange={set('graduationYear')} /></Field>
           <Field label="LeetCode username" error={errs.leetcodeUsername} hint="Required. Solves are verified against this public profile."><input className="input" required value={f.leetcodeUsername} onChange={set('leetcodeUsername')} /></Field>
@@ -107,7 +106,7 @@ export default function Profile() {
   const targetId = id || user.id;
   const own = targetId === user.id;
   const [editing, setEditing] = useState(false);
-  const { data, loading, error, reload } = useFetch(() => userApi.profile(targetId), [targetId, user.totalPoints, user.name, user.college, user.avatarUrl]);
+  const { data, loading, error, reload } = useFetch(() => userApi.profile(targetId), [targetId, user.totalPoints, user.name, user.avatarUrl]);
 
   if (error) return <div className="page"><ErrorState error={error.status === 404 ? { message: 'This student could not be found.' } : error} onRetry={reload} /></div>;
   if (loading && !data) return <div className="page space-y-4"><Skeleton className="h-40" /><Skeleton className="h-48" /></div>;
@@ -120,7 +119,7 @@ export default function Profile() {
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold">{p.name}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-400">
-            {p.college && <span className="inline-flex items-center gap-1.5"><GraduationCap size={15} />{p.college}{p.graduationYear ? ` · Class of ${p.graduationYear}` : ''}</span>}
+            {p.graduationYear && <span className="inline-flex items-center gap-1.5"><GraduationCap size={15} />Class of {p.graduationYear}</span>}
             {p.leetcodeUsername && <a href={p.leetcodeProfileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-brand-400 hover:underline">@{p.leetcodeUsername}<ExternalLink size={13} /></a>}
           </div>
           {p.bio && <p className="mt-2 text-sm text-slate-300">{p.bio}</p>}

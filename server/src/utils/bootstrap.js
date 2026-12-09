@@ -14,7 +14,7 @@ async function bootstrap() {
     const email = env.ADMIN_EMAIL.trim().toLowerCase();
     if (!(await User.exists({ email }))) {
       const result = await User.updateOne({ email }, { $setOnInsert: {
-        name: 'CodeSprint Admin', email, role: 'ADMIN', college: 'Other', graduationYear: 2030,
+        name: 'CodeSprint Admin', email, role: 'ADMIN', graduationYear: 2030,
         passwordHash: await bcrypt.hash(env.ADMIN_PASSWORD, 12),
       } }, { upsert: true });
       if (result.upsertedCount) console.log(`Created initial admin account for ${email}`);
