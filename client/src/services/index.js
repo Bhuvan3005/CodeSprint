@@ -40,6 +40,11 @@ export const videoApi = {
   get: (id) => api.get(`/videos/${id}`),
 };
 
+export const editorialApi = {
+  list: (p) => api.get(`/editorials${qs(p)}`),
+  get: (slug) => api.get(`/editorials/${encodeURIComponent(slug)}`),
+};
+
 export const roadmapApi = {
   get: (id) => api.get(`/roadmaps/${id}`),
   setProgress: (id, questionId, done) => api.put(`/roadmaps/${id}/progress`, { questionId, done }),
@@ -52,6 +57,8 @@ export const adminApi = {
   createQuestion: (b) => api.post('/admin/questions', b),
   updateQuestion: (id, b) => api.put(`/admin/questions/${id}`, b),
   deleteQuestion: (id) => api.delete(`/admin/questions/${id}`),
+  editorial: (id) => api.get(`/admin/questions/${id}/editorial`),
+  saveEditorial: (id, body) => api.put(`/admin/questions/${id}/editorial`, body),
   toggleFeatured: (id) => api.patch(`/admin/questions/${id}/featured`),
   challenges: (p) => api.get(`/admin/challenges${qs(p)}`),
   createChallenge: (b) => api.post('/admin/challenges', b),

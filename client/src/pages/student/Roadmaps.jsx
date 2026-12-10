@@ -44,6 +44,7 @@ export function Roadmaps() {
                     </a>
                     <DifficultyBadge level={item.difficulty} />
                     {item.completed && <span className="text-xs font-semibold text-emerald-300">Solved</span>}
+                    {item.hasEditorial && <Button variant="ghost" size="sm" to={`/editorials/${item.slug}`}>View Solution</Button>}
                     {item.hasVideo && <Button variant="ghost" size="sm" onClick={() => setQuestion(item)}>Watch Solution</Button>}
                   </li>
                 ))}
@@ -108,6 +109,7 @@ function RoadmapContent({ id }) {
                         {item.title}<ExternalLink size={14} className="shrink-0 text-slate-400" />
                       </a>
                       <DifficultyBadge level={item.difficulty} />
+                      {item.hasEditorial && <Button variant="ghost" size="sm" to={`/editorials/${item.slug}`}>View Solution</Button>}
                       {item.hasVideo && <Button variant="ghost" size="sm" onClick={() => setQuestion(item)}>Watch Solution</Button>}
                     </li>
                   ))}

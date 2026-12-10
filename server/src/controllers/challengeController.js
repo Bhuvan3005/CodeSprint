@@ -21,6 +21,7 @@ async function shapeForStudent(challenge, userId, isToday = false) {
   if (userId && (!isToday || hasFinishedDaily(challenge, done))) {
     const question = isToday ? await assignBonus(challenge) : challenge.bonusQuestion && await Question.findById(challenge.bonusQuestion).lean();
     if (question) {
+      await Question.populate(question, { path: 'videoSolution', select: 'published' });
       const completed = !!(await BonusSolve.exists({ user: userId, challenge: challenge._id, question: question._id }));
       bonus = { ...serializeQuestion(question), completed, isBonus: true };
     }
@@ -100,7 +101,7 @@ async function validateBonusQuestion(bonusQuestion, dailyQuestions) {
 }
 
 const adminPopulate = ['questions', 'bonusQuestion'].map((path) => ({
-  path, select: 'title slug difficulty topics leetcodeUrl number recommendedMinutes featured videoSolution',
+  path, select: 'title slug difficulty topics leetcodeUrl number recommendedMinutes featured videoSolution editorialPublished',
   populate: { path: 'videoSolution', select: 'published' },
 }));
 

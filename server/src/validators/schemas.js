@@ -87,6 +87,25 @@ const videoBody = z.object({
 }).strict();
 const videoPatch = videoBody.partial().strict();
 
+const editorialBody = z.object({
+  published: z.boolean(),
+  intuition: z.string().trim().max(2000),
+  approaches: z.array(z.object({
+    title: z.string().trim().max(100),
+    explanation: z.string().trim().max(1500),
+    time: z.string().trim().max(100),
+    space: z.string().trim().max(100),
+    code: z.object({
+      cpp: z.string().max(2500), java: z.string().max(2500), python: z.string().max(2500),
+    }).strict(),
+  }).strict()).max(3),
+}).strict().refine(({ published, intuition, approaches }) => !published || (
+  intuition && approaches.length > 0 && approaches.every(({ title, explanation, time, space, code }) =>
+    title && explanation && time && space && Object.values(code).some((snippet) => snippet.trim()))
+), 'Published editorials need an intuition and complete approaches with complexity and code');
+
+const editorialQuery = z.object({ ...pageQuery, filter: z.enum(['all', 'today', 'past', 'videos']).optional() });
+
 const videoListQuery = z.object({
   ...pageQuery,
   search: z.string().trim().max(100).optional(),
@@ -148,5 +167,5 @@ module.exports = {
   challengeBody, challengePatch, completionBody, videoBody, videoPatch, videoListQuery,
   roadmapBody, roadmapPatch, roadmapProgressBody, boardQuery, statusBody, roleBody, settingsBody,
   voidBody, resetBody, competitionBody, studentListQuery, pageQuery: z.object(pageQuery),
-  dateKey, objectId,
+  dateKey, objectId, editorialBody, editorialQuery,
 };

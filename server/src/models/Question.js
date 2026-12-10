@@ -13,6 +13,17 @@ const questionSchema = new mongoose.Schema({
   recommendedMinutes: { type: Number, min: 1, max: 600, default: 30 },
   featured: { type: Boolean, default: false, index: true },
   videoSolution: { type: mongoose.Schema.Types.ObjectId, ref: 'VideoSolution' },
+  editorialPublished: { type: Boolean, default: false },
+  editorial: { type: new mongoose.Schema({
+    intuition: String,
+    approaches: [new mongoose.Schema({
+      title: String,
+      explanation: String,
+      time: String,
+      space: String,
+      code: { cpp: String, java: String, python: String },
+    }, { _id: false })],
+  }, { _id: false }), select: false },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });
 

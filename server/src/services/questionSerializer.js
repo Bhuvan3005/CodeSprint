@@ -13,6 +13,7 @@ function serializeQuestion(q) {
     recommendedMinutes: q.recommendedMinutes,
     featured: q.featured,
     hasVideo: !!(q.videoSolution && q.videoSolution.published),
+    hasEditorial: q.editorialPublished === true,
   };
 }
 

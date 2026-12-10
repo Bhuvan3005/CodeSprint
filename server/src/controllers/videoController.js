@@ -73,6 +73,7 @@ exports.config = asyncHandler(async (_req, res) => {
 exports.adminList = asyncHandler(async (req, res) => {
   const { page, limit, skip } = parsePage(req.query, { defaultLimit: 20 });
   const filter = {};
+  if (req.query.questionId) filter.questionId = req.query.questionId;
   if (req.query.difficulty) filter.difficulty = req.query.difficulty;
   if (req.query.topic) filter.topics = req.query.topic;
   if (req.query.search) filter.title = new RegExp(escapeRegex(req.query.search), 'i');

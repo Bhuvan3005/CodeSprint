@@ -16,6 +16,7 @@ const challenges = require('../controllers/challengeController');
 const completions = require('../controllers/completionController');
 const leaderboard = require('../controllers/leaderboardController');
 const videos = require('../controllers/videoController');
+const editorials = require('../controllers/editorialController');
 const roadmaps = require('../controllers/roadmapController');
 const admin = require('../controllers/adminController');
 
@@ -83,6 +84,8 @@ router.get('/leaderboard/challenge', optionalAuth, q(s.boardQuery), leaderboard.
 // ---------- Videos (published only) ----------
 router.get('/videos', authenticate, q(s.videoListQuery), videos.list);
 router.get('/videos/:id', authenticate, videos.get);
+router.get('/editorials', authenticate, q(s.editorialQuery), editorials.list);
+router.get('/editorials/:slug', authenticate, editorials.get);
 
 // ---------- Roadmaps ----------
 router.get('/roadmaps', authenticate, roadmaps.list);
@@ -98,6 +101,8 @@ staff.get('/overview', admin.overview);
 staff.get('/analytics', admin.analytics);
 
 staff.get('/questions', q(s.questionListQuery), questions.adminList);
+staff.get('/questions/:id/editorial', requireAdmin, validObjectId('id'), editorials.adminGet);
+staff.put('/questions/:id/editorial', requireAdmin, validObjectId('id'), b(s.editorialBody), editorials.save);
 staff.post('/questions', b(s.questionBody), questions.create);
 staff.put('/questions/:id', validObjectId('id'), b(s.questionBody), questions.update);
 staff.patch('/questions/:id/featured', validObjectId('id'), questions.toggleFeatured);
@@ -112,7 +117,7 @@ staff.delete('/challenges/:id', validObjectId('id'), challenges.remove);
 
 staff.get('/videos/config', videos.config);
 staff.post('/videos/signature', requireAdmin, b(z.object({}).strict().optional()), videos.signature);
-staff.get('/videos', q(s.videoListQuery), videos.adminList);
+staff.get('/videos', q(s.videoListQuery.extend({ questionId: s.objectId.optional() })), videos.adminList);
 staff.post('/videos', requireAdmin, b(s.videoBody), videos.create);
 staff.put('/videos/:id', validObjectId('id'), b(s.videoPatch), videos.update);
 staff.patch('/videos/:id/publish', validObjectId('id'), b(z.object({ published: z.boolean() }).strict()), videos.setPublished);

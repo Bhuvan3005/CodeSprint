@@ -337,11 +337,18 @@ test('video library: admin-only signing, verified MP4s, replacement and deletion
   assert.equal((await st.get('/api/videos')).body.items.length, 0);
   assert.equal((await st.get(`/api/videos/${id}`)).status, 404);
   assert.equal((await st.get('/api/videos/two-sum')).status, 404);
+  assert.equal((await st.get('/api/editorials/two-sum')).status, 404);
 
   assert.equal((await admin.patch(`/api/admin/videos/${id}/publish`).send({ published: true })).status, 200);
   const publishedQuestion = await fetchRoadmapQuestion();
   assert.equal(publishedQuestion.hasVideo, true);
   assert.equal(publishedQuestion.secureUrl, undefined);
+  const videoEditorial = await st.get('/api/editorials/two-sum');
+  assert.equal(videoEditorial.status, 200);
+  assert.equal(videoEditorial.body.editorial, null);
+  assert.equal(videoEditorial.body.question.hasVideo, true);
+  assert.equal((await st.get('/api/editorials?filter=videos')).body.items[0].question.slug, 'two-sum');
+  assert.equal((await admin.get(`/api/admin/videos?questionId=${qs[0].id}`)).body.items[0]._id, id);
   const list = await st.get('/api/videos?search=two&difficulty=Easy&topic=Hashing');
   assert.equal(list.body.items.length, 1);
   const bySlug = await st.get('/api/videos/two-sum');
@@ -419,6 +426,42 @@ test('sidebar roadmap appends released challenge days in upload order', async ()
   } finally {
     await M.DailyChallenge.deleteOne({ _id: secondDay._id });
   }
+});
+
+test('written editorials can be drafted and published by admins and are grouped with released questions', async () => {
+  const student = agent();
+  await student.post('/api/auth/login').send({ email: 's1@test.dev', password: 'Passw0rd!x' });
+  const adminPath = `/api/admin/questions/${qs[0].id}/editorial`;
+  const detailPath = '/api/editorials/two-sum';
+  const draft = {
+    published: false, intuition: 'Use a **hash map** to track prior indices.',
+    approaches: [{
+      title: 'Hash Map', explanation: 'Check the complement before storing the current index.',
+      time: 'O(n)', space: 'O(n)', code: { cpp: 'return {0, 1};', java: 'return new int[]{0, 1};', python: 'return [0, 1]' },
+    }],
+  };
+  assert.equal((await agent().get(detailPath)).status, 401);
+  assert.equal((await editor.put(adminPath).send(draft)).status, 403);
+  assert.equal((await student.get(adminPath)).status, 403);
+  assert.equal((await admin.put(adminPath).send({ ...draft, intuition: '', published: true })).status, 400);
+  assert.equal((await admin.put(adminPath).send(draft)).status, 200);
+  assert.equal((await admin.get(adminPath)).body.editorial.intuition, draft.intuition);
+  assert.equal((await student.get(detailPath)).status, 404);
+  assert.equal((await student.get('/api/editorials')).body.items.length, 0);
+  assert.equal((await admin.put(adminPath).send({ ...draft, published: true })).status, 200);
+  const result = await student.get(detailPath);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.day, 1);
+  assert.equal(result.body.question.hasEditorial, true);
+  assert.deepEqual(result.body.editorial.approaches[0].code, draft.approaches[0].code);
+  assert.equal((await student.get('/api/editorials?filter=today')).body.items[0].question.slug, 'two-sum');
+  assert.equal((await student.get('/api/editorials?filter=past')).body.items.length, 0);
+  assert.equal((await student.get('/api/editorials?filter=videos')).body.items.length, 0);
+  const dashboard = await student.get('/api/users/me/dashboard');
+  assert.equal(dashboard.body.dashboard.todayChallenge.questions[0].hasEditorial, true);
+  assert.equal(dashboard.body.dashboard.todayChallenge.questions[0].editorial, undefined);
+  assert.equal((await admin.put(adminPath).send(draft)).status, 200);
+  assert.equal((await student.get(detailPath)).status, 404);
 });
 
 test('leaderboards: global order, weekly, private college, search, pagination, no client writes', async () => {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
-import { CalendarCheck, LayoutDashboard, LogOut, Map, PlayCircle, Search, ShieldCheck, Trophy, User } from 'lucide-react';
+import { BookOpen, CalendarCheck, LayoutDashboard, LogOut, Map, PlayCircle, Search, ShieldCheck, Trophy, User } from 'lucide-react';
 import Logo from '../common/Logo';
 import { Avatar } from '../common/ui';
 import { useAuth } from '../../context/AuthContext';
@@ -11,6 +11,7 @@ const links = [
   { to: '/daily-challenges', label: 'Challenges', icon: CalendarCheck },
   { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
   { to: '/roadmaps', label: 'Roadmap', icon: Map },
+  { to: '/editorials', label: 'Editorials', icon: BookOpen },
   { to: '/videos', label: 'Videos', icon: PlayCircle },
   { to: '/profile', label: 'Profile', icon: User },
 ];
@@ -80,9 +81,9 @@ export default function StudentLayout() {
 
       <main className="pb-24 lg:pb-8"><TopBar /><Outlet /></main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-white/[0.07] bg-ink-900 pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Main">
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-white/[0.07] bg-ink-900 pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Main">
         {links.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} className={({ isActive }) => cn('flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors', isActive ? 'text-white' : 'text-zinc-500')}>
+          <NavLink key={to} to={to} className={({ isActive }) => cn('flex min-w-[58px] flex-1 flex-col items-center gap-1 px-1 py-2.5 text-[10px] font-medium transition-colors', isActive ? 'text-white' : 'text-zinc-500')}>
             <Icon size={20} strokeWidth={1.6} />{label}
           </NavLink>
         ))}

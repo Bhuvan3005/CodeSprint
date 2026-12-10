@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link2, Pencil, Plus, Search, Star, Trash2, Video } from 'lucide-react';
+import { BookOpen, Link2, Pencil, Plus, Search, Star, Trash2, Video } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { useFetch, useDebounced } from '../../hooks/useFetch';
 import { adminApi } from '../../services';
 import { useToast } from '../../context/ToastContext';
@@ -64,6 +66,7 @@ function QuestionForm({ initial, onClose, onSaved }) {
 
 export default function Questions() {
   const toast = useToast();
+  const { isAdmin } = useAuth();
   const [f, setF] = useState({ search: '', difficulty: '', topic: '' });
   const [page, setPage] = useState(1);
   const q = useDebounced(f.search);
@@ -87,6 +90,7 @@ export default function Questions() {
     { key: 'video', label: 'Video', render: (r) => r.video ? <StatusPill tone={r.video.published ? 'emerald' : 'amber'}><Video size={11} className="mr-1 inline" />{r.video.published ? 'Live' : 'Draft'}</StatusPill> : <span className="text-xs text-slate-500">None</span> },
     { key: 'actions', label: '', className: 'text-right', render: (r) => (
       <div className="flex justify-end gap-1">
+        {isAdmin && <Link to={`/admin/questions/${r.id}/editorial`} aria-label={`Edit editorial for ${r.title}`} title={r.hasEditorial ? 'Edit published editorial' : 'Edit editorial'} className="rounded-lg p-2 text-slate-400 hover:bg-ink-600 hover:text-white"><BookOpen size={16} /></Link>}
         <button onClick={() => feature(r)} aria-label="Toggle featured" className={`rounded-lg p-2 hover:bg-ink-600 ${r.featured ? 'text-amber-300' : 'text-slate-500'}`}><Star size={16} fill={r.featured ? 'currentColor' : 'none'} /></button>
         <button onClick={() => setEditing(r)} aria-label="Edit" className="rounded-lg p-2 text-slate-400 hover:bg-ink-600 hover:text-white"><Pencil size={16} /></button>
         <button onClick={() => setDeleting(r)} aria-label="Delete" className="rounded-lg p-2 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300"><Trash2 size={16} /></button>

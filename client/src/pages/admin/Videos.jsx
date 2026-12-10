@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Eye, EyeOff, Film, Pencil, Plus, Trash2, UploadCloud, X } from 'lucide-react';
 import { useFetch } from '../../hooks/useFetch';
 import { adminApi, uploadToCloudinary } from '../../services';
@@ -11,16 +12,16 @@ import { DIFFICULTIES, TOPICS, formatBytes, formatDuration, parseTimestamp } fro
 
 import Button from '../../components/common/Button';
 /** Upload + metadata editor. Handles create, edit and replace-video flows. */
-function VideoForm({ initial, cfg, canUpload, onClose, onSaved }) {
+function VideoForm({ initial, cfg, canUpload, fixedQuestion, onClose, onSaved }) {
   const toast = useToast();
   const fileRef = useRef(null);
   const abortRef = useRef(null);
   const [f, setF] = useState({
-    title: initial?.title || '', description: initial?.description || '', difficulty: initial?.difficulty || '', topics: initial?.topics || [],
+    title: initial?.title || fixedQuestion?.title || '', description: initial?.description || '', difficulty: initial?.difficulty || '', topics: initial?.topics || [],
     published: initial?.published || false,
     chapters: (initial?.chapters || []).map((c) => ({ title: c.title, time: formatDuration(c.startSeconds) })),
   });
-  const [question, setQuestion] = useState(initial ? { id: initial.questionId?._id || initial.questionId, title: initial.question?.title || initial.questionId?.title, difficulty: initial.question?.difficulty || initial.questionId?.difficulty } : null);
+  const [question, setQuestion] = useState(fixedQuestion || (initial ? { id: initial.questionId?._id || initial.questionId, title: initial.question?.title || initial.questionId?.title, difficulty: initial.question?.difficulty || initial.questionId?.difficulty } : null));
   const [file, setFile] = useState(null);
   const [upload, setUpload] = useState({ state: 'idle', pct: 0, error: '', asset: null });
   const [busy, setBusy] = useState(false);
@@ -97,7 +98,7 @@ function VideoForm({ initial, cfg, canUpload, onClose, onSaved }) {
             {upload.error && <p className="mt-2 flex items-start gap-2 text-sm text-rose-300" role="alert"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{upload.error}</p>}
           </div>
         </div>}
-        <Field label="Question"><QuestionPicker value={question} onChange={setQuestion} /></Field>
+        <Field label="Question"><QuestionPicker value={question} onChange={setQuestion} disabled={!!fixedQuestion} /></Field>
         <Field label="Title"><input className="input" value={f.title} maxLength={200} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
         <Field label="Description"><textarea className="input min-h-[90px]" maxLength={4000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -121,17 +122,19 @@ function VideoForm({ initial, cfg, canUpload, onClose, onSaved }) {
   );
 }
 
-export default function Videos() {
+function VideoManager({ questionId }) {
   const toast = useToast();
   const { isAdmin } = useAuth();
   const [page, setPage] = useState(1);
   const cfg = useFetch(() => adminApi.videoConfig(), []);
-  const { data, loading, error, reload } = useFetch(() => adminApi.videos({ page, limit: 10 }), [page]);
+  const context = useFetch(() => questionId ? adminApi.editorial(questionId) : Promise.resolve(null), [questionId]);
+  const { data, loading, error, reload } = useFetch(() => adminApi.videos({ page, limit: 10, questionId }), [page, questionId]);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const c = cfg.data?.config;
+  const fixedQuestion = context.data?.question;
 
   const toggle = async (v) => { try { await adminApi.publishVideo(v._id, !v.published); toast.success(v.published ? 'Video unpublished' : 'Video published'); reload(); } catch (err) { toast.error(err.message); } };
   const del = async () => {
@@ -164,15 +167,23 @@ export default function Videos() {
 
   return (
     <div className="page">
-      <PageHeader title="Video solutions" subtitle="Upload recorded explanations. Files go straight to Cloudinary using a signature issued by our server."
-        actions={isAdmin && <Button variant="primary" disabled={!c?.cloudinaryConfigured} onClick={() => setEditing({})}><Plus size={16} />Upload video</Button>} />
+      {fixedQuestion && <Link to={`/admin/questions/${questionId}/editorial`} className="text-sm text-brand-300 hover:underline">Back to editorial</Link>}
+      <PageHeader title="Video solutions" subtitle={fixedQuestion?.title || 'Upload recorded explanations to Cloudinary.'}
+        actions={isAdmin && <Button variant="primary" disabled={!c?.cloudinaryConfigured || (questionId && (!fixedQuestion || !!data?.items.length))} onClick={() => setEditing({})}><Plus size={16} />Upload video</Button>} />
+      {context.error && <ErrorState error={context.error} onRetry={context.reload} />}
       {c && !c.cloudinaryConfigured && (
         <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200"><AlertTriangle size={18} className="mt-0.5 shrink-0" />
           <div><b>Cloudinary isn’t configured.</b> Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in the server environment to enable uploads.</div></div>)}
       {error ? <ErrorState error={error} onRetry={reload} /> : loading && !data ? <Skeleton className="h-64" /> : (<><DataTable columns={cols} rows={data.items} rowKey={(v) => v._id} empty="No videos uploaded yet." /><Pagination pagination={data.pagination} onPage={setPage} /></>)}
-      {editing && c && <VideoForm initial={editing._id ? editing : null} cfg={c} canUpload={isAdmin && c.cloudinaryConfigured} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+      {editing && c && <VideoForm initial={editing._id ? editing : null} cfg={c} fixedQuestion={fixedQuestion} canUpload={isAdmin && c.cloudinaryConfigured} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
       <Modal open={!!preview} onClose={() => setPreview(null)} wide title={preview?.title}>{preview && <VideoPlayer src={preview.secureUrl} poster={preview.thumbnailUrl} chapters={preview.chapters} />}</Modal>
       <ConfirmModal open={!!deleting} danger busy={busy} onClose={() => setDeleting(null)} onConfirm={del} title="Delete video?" confirmLabel="Delete" message="The video will be removed from Cloudinary and from the student library. This can’t be undone." />
     </div>
   );
+}
+
+export default function Videos() {
+  const [params] = useSearchParams();
+  const questionId = params.get('question') || undefined;
+  return <VideoManager key={questionId || 'all'} questionId={questionId} />;
 }
