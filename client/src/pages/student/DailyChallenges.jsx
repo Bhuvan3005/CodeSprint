@@ -5,6 +5,7 @@ import { challengeApi } from '../../services';
 import { useToast } from '../../context/ToastContext';
 import { EmptyState, ErrorState, PageHeader, Pagination, SkeletonCards } from '../../components/common/ui';
 import ChallengeCard from '../../components/challenges/ChallengeCard';
+import SolutionLink from '../../components/editorials/SolutionLink';
 import { formatDate } from '../../utils/format';
 import { useAuth } from '../../context/AuthContext';
 import EligibilityNotice from '../../components/challenges/EligibilityNotice';
@@ -39,7 +40,7 @@ export default function DailyChallenges() {
     setBusyId(q.id);
     try {
       const r = await challengeApi.complete(q.id);
-      toast.success(r.bonusSolved ? 'Today’s Challenge verified' : `+${r.pointsEarned} points${r.perfectDay ? ' · Both done! Daily bonus earned.' : ''}`);
+      toast.success(`+${r.pointsEarned} points${r.perfectDay ? ' · Perfect day!' : ''}`);
       r.newBadges?.forEach((b) => toast.info(`Achievement unlocked: ${b.name}`));
       today.reload(); history.reload();
     } catch (err) { toast.error(err.message); } finally { setBusyId(null); }
@@ -65,13 +66,6 @@ export default function DailyChallenges() {
         </section>
       ) : <div className="mb-10"><EmptyState icon={CalendarCheck} title="No challenge today yet" hint="Check back soon. Today’s questions haven’t been published." /></div>}
 
-      {c?.bonus && (
-        <section className="mb-10">
-          <h2 className="mb-3 text-lg font-semibold">Today’s Challenge</h2>
-          <div className="max-w-xl"><ChallengeCard question={c.bonus} index={c.total} busy={busyId === c.bonus.id} onComplete={complete} blocked={!user?.leetcodeUsername} /></div>
-        </section>
-      )}
-
       <section className="mb-10" aria-labelledby="history-heading">
         <h2 id="history-heading" className="mb-3 text-lg font-semibold">Previous days</h2>
         {history.error ? <ErrorState error={history.error} onRetry={history.reload} /> : history.loading && !history.data ? <SkeletonCards count={3} /> : past.length === 0
@@ -84,13 +78,14 @@ export default function DailyChallenges() {
                     <span className="font-semibold text-white">{formatDate(day.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
                     <span className={`text-xs font-semibold ${day.perfect ? 'text-emerald-300' : 'text-slate-400'}`}>{day.completedCount}/{day.total} completed</span>
                   </div>
-                  <div className="grid gap-3 md:grid-cols-2">{[...day.questions, ...(day.bonus ? [day.bonus] : [])].map((q) => (
+                  <div className="grid gap-3 md:grid-cols-2">{day.questions.map((q) => (
                     <div key={q.id} className="flex items-center justify-between gap-3 rounded-xl border border-ink-500/50 bg-ink-700/30 px-3 py-2.5">
                       <div className="min-w-0">
                         <div className="text-sm font-medium text-slate-100">{q.title}</div>
-                        <span className="text-xs text-slate-400">{q.isBonus ? 'Today’s Challenge · ' : ''}{q.difficulty}</span>
+                        <span className="text-xs text-slate-400">{q.difficulty}</span>
                         <div className="mt-2 flex flex-wrap gap-2">
-                          <a className={linkStyle} href={q.leetcodeUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${q.title} on LeetCode`}>Open problem</a>
+                          <a className={linkStyle} href={q.leetcodeUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${q.title} on LeetCode`}>Solve Problem</a>
+                          <SolutionLink slug={q.slug} />
                         </div>
                       </div>
                       {q.completed ? <span className="text-xs font-medium text-emerald-400">Solved</span> : <span className="text-xs text-slate-500">missed</span>}

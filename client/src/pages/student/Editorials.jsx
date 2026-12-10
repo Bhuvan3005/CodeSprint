@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, PlayCircle } from 'lucide-react';
+import { PlayCircle } from 'lucide-react';
 import { DifficultyBadge, EmptyState, ErrorState, PageHeader, Pagination, Skeleton, TopicTags } from '../../components/common/ui';
+import { solutionPath, videoActionClass } from '../../components/editorials/SolutionLink';
 import WrittenSolution from '../../components/editorials/WrittenSolution';
 import { twoSumEditorial } from '../../components/editorials/twoSum';
 import VideoPlayer from '../../components/videos/VideoPlayer';
+import { useAuth } from '../../context/AuthContext';
 import { useFetch } from '../../hooks/useFetch';
 import { editorialApi, videoApi } from '../../services';
 import { cn, formatDate } from '../../utils/format';
@@ -37,7 +39,7 @@ function EditorialGroups({ items, today, sample }) {
       </header>
       <ul className="mt-2 divide-y divide-white/10">
         {questions.map((question) => {
-          const path = `/editorials/${question.slug}`;
+          const path = solutionPath(question.slug);
           const canRead = !sample || question.slug === 'two-sum';
           return (
             <li key={question.slug} className="flex flex-wrap items-center gap-3 py-3">
@@ -47,7 +49,7 @@ function EditorialGroups({ items, today, sample }) {
                 <p className="mt-1 text-sm text-slate-400">{question.topics.join(' · ')}</p>
               </div>
               <DifficultyBadge level={question.difficulty} />
-              {question.hasVideo && <Link className={filterStyle} to={`${path}?tab=video`}>Video</Link>}
+              {question.hasVideo && <PlayCircle size={17} className="text-brand-300" aria-label="Video available" />}
             </li>
           );
         })}
@@ -97,11 +99,26 @@ function EditorialVideo({ slug }) {
   const { data, loading, error, reload } = useFetch(() => videoApi.get(encodeURIComponent(slug)), [slug]);
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading) return <Skeleton className="aspect-video" />;
-  return <VideoPlayer src={data.video.secureUrl} poster={data.video.thumbnailUrl} chapters={data.video.chapters} />;
+  const { video, related } = data;
+  return (
+    <div className="space-y-3">
+      <VideoPlayer src={video.secureUrl} poster={video.thumbnailUrl} chapters={video.chapters} />
+      {video.description && <p className="whitespace-pre-wrap text-sm text-slate-300">{video.description}</p>}
+      {related?.length > 0 && (
+        <div className="text-sm">
+          <h3 className="font-semibold">Related video solutions</h3>
+          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            {related.map((question) => <li key={question.id}><Link className="text-brand-300 hover:underline" to={solutionPath(question.slug, { video: true })}>{question.title}</Link></li>)}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function EditorialDetailContent({ slug, sample }) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const { isAdmin } = useAuth();
   const { data, loading, error, reload } = useFetch(
     () => sample ? Promise.resolve({ question: exampleQuestion, day: 3, editorial: twoSumEditorial }) : editorialApi.get(slug),
     [slug, sample],
@@ -110,26 +127,36 @@ function EditorialDetailContent({ slug, sample }) {
   if (error) return <div className="page"><Link to="/editorials" className="mb-4 inline-block text-brand-300">Editorials</Link><ErrorState error={error} onRetry={reload} /></div>;
 
   const { question, day, editorial } = data;
-  const showVideo = question.hasVideo && (params.get('tab') === 'video' || !editorial);
+  const showVideo = question.hasVideo && params.get('tab') === 'video';
+  const toggleVideo = () => {
+    const next = new URLSearchParams(params);
+    if (showVideo) next.delete('tab');
+    else next.set('tab', 'video');
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
   return (
     <div className="page">
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-slate-400">
         <Link to={sample ? '/editorials?preview=sample' : '/editorials'} className="text-brand-300 hover:underline">Editorials</Link>
         {day && <span>/ Day {day}</span>} <span>/ {question.title}</span>
       </nav>
-      <PageHeader title={`${question.title} — Editorial`} subtitle={sample ? 'Sample solution' : undefined} />
+      <PageHeader title={`${question.title} — Editorial`} subtitle={sample ? 'Sample solution' : undefined}
+        actions={isAdmin && !sample && <Link className={filterStyle} to={`/admin/questions/${question.id}/editorial`}>Edit Editorial</Link>} />
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <DifficultyBadge level={question.difficulty} />
         <TopicTags topics={question.topics} />
         {question.leetcodeUrl && <a href={question.leetcodeUrl} target="_blank" rel="noreferrer" className="text-sm text-brand-300 hover:underline">Solve Problem</a>}
       </div>
-      <nav className="mb-4 flex flex-wrap gap-2" aria-label="Solution format">
-        {editorial && <Link aria-current={!showVideo ? 'page' : undefined} className={cn(filterStyle, !showVideo && activeStyle)}
-          to={sample ? '?preview=sample' : '?tab=written'}><BookOpen className="mr-2 inline" size={16} />Written Solution</Link>}
-        {question.hasVideo && <Link aria-current={showVideo ? 'page' : undefined} className={cn(filterStyle, showVideo && activeStyle)}
-          to="?tab=video"><PlayCircle className="mr-2 inline" size={16} />Video Solution</Link>}
-      </nav>
-      {showVideo ? <EditorialVideo slug={slug} /> : <WrittenSolution editorial={editorial} />}
+      {question.hasVideo && (
+        <section className="mb-6 space-y-4" aria-label="Video solution">
+          <button type="button" aria-expanded={showVideo} aria-controls="editorial-video" className={cn(videoActionClass, showVideo && activeStyle)} onClick={toggleVideo}>
+            <PlayCircle size={14} aria-hidden="true" />{showVideo ? 'Hide Video' : 'Watch Video'}
+          </button>
+          <div id="editorial-video" hidden={!showVideo}>{showVideo && <EditorialVideo slug={slug} />}</div>
+        </section>
+      )}
+      {editorial ? <WrittenSolution editorial={editorial} /> :
+        <EmptyState title="Coming Soon" hint="The written solution hasn’t been published yet." />}
     </div>
   );
 }

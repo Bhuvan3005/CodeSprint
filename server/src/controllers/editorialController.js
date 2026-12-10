@@ -43,15 +43,13 @@ exports.list = asyncHandler(async (req, res) => {
 exports.get = asyncHandler(async (req, res) => {
   const question = await Question.findOne({ slug: req.params.slug.toLowerCase() })
     .select('+editorial').populate('videoSolution', 'published').lean();
-  if (!question || (!question.editorialPublished && !question.videoSolution?.published)) {
-    throw new AppError(404, 'Editorial not found', 'NOT_FOUND');
-  }
+  if (!question) throw new AppError(404, 'Question not found', 'NOT_FOUND');
   const days = await releasedDays(todayKey());
   const index = days.findLastIndex((day) => day.questions.some((id) => id.equals(question._id)));
   res.json({
     success: true, question: serializeQuestion(question),
     day: index === -1 ? null : index + 1,
-    editorial: question.editorialPublished ? question.editorial : null,
+    editorial: question.editorialPublished ? question.editorial ?? null : null,
   });
 });
 

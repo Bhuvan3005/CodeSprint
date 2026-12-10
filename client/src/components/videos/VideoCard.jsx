@@ -2,11 +2,12 @@ import { Link } from 'react-router-dom';
 import { Play } from 'lucide-react';
 import { DifficultyBadge, TopicTags } from '../common/ui';
 import { formatDuration } from '../../utils/format';
+import { solutionPath } from '../editorials/SolutionLink';
 
 export default function VideoCard({ video }) {
-  const slug = video.question?.slug || video.id;
+  const path = video.question?.slug ? solutionPath(video.question.slug, { video: true }) : `/videos/${video.id}`;
   return (
-    <Link to={`/videos/${slug}`} className="card card-hover group flex flex-col overflow-hidden">
+    <Link to={path} className="card card-hover group flex flex-col overflow-hidden">
       <div className="relative aspect-video bg-ink-700">
         {video.thumbnailUrl
           ? <img src={video.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />

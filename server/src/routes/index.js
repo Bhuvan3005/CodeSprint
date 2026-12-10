@@ -79,7 +79,6 @@ router.get('/completions/me', authenticate, completions.mine);
 router.get('/leaderboard/global', optionalAuth, q(s.boardQuery), leaderboard.global);
 router.get('/leaderboard/weekly', optionalAuth, q(s.boardQuery), leaderboard.weekly);
 router.get('/leaderboard/monthly', optionalAuth, q(s.boardQuery), leaderboard.monthly);
-router.get('/leaderboard/challenge', optionalAuth, q(s.boardQuery), leaderboard.challenge);
 
 // ---------- Videos (published only) ----------
 router.get('/videos', authenticate, q(s.videoListQuery), videos.list);

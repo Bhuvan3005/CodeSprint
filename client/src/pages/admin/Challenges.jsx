@@ -16,7 +16,6 @@ function ChallengeForm({ initial, onClose, onSaved }) {
   const toast = useToast();
   const [date, setDate] = useState(initial?.date || tomorrow());
   const [qs, setQs] = useState(initial ? initial.questions.map((q) => ({ ...q })) : [null, null]);
-  const [bonus, setBonus] = useState(initial?.bonus || null);
   const [note, setNote] = useState(initial?.note || '');
   const [published, setPublished] = useState(initial?.published ?? true);
   const [busy, setBusy] = useState(false);
@@ -27,10 +26,10 @@ function ChallengeForm({ initial, onClose, onSaved }) {
   const save = async () => {
     setError('');
     if (!locked && !date) return setError('Select a challenge date');
-    if (!locked && qs.some((q) => !q)) return setError('Select all regular questions');
+    if (!locked && qs.some((q) => !q)) return setError('Select all questions');
     setBusy(true);
     try {
-      const body = { date, questions: dailyIds, bonusQuestion: bonus?.id ?? null, published, note };
+      const body = { date, questions: dailyIds, published, note };
       if (initial) await adminApi.updateChallenge(initial.id, locked ? { published, note } : body); else await adminApi.createChallenge(body);
       toast.success(initial ? 'Challenge updated' : 'Challenge scheduled'); onSaved();
     } catch (err) { setError(err.message); } finally { setBusy(false); }
@@ -43,11 +42,8 @@ function ChallengeForm({ initial, onClose, onSaved }) {
         {locked && <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">The date and questions are locked after the first completion. You can edit the note and publication status.</p>}
         <Field label="Challenge date (IST)"><input type="date" className="input" value={date} disabled={locked} onChange={(e) => setDate(e.target.value)} /></Field>
         {qs.map((q, i) => (
-          <Field key={i} label={`Question ${i + 1}`}><QuestionPicker value={q} disabled={locked} excludeIds={bonus ? [...dailyIds, bonus.id] : dailyIds}
+          <Field key={i} label={`Question ${i + 1}`}><QuestionPicker value={q} disabled={locked} excludeIds={dailyIds}
             onChange={(v) => setQs(qs.map((x, j) => (j === i ? v : x)))} /></Field>))}
-        <Field label="Today’s Challenge (optional)" hint="Unlocks after all regular questions are solved. Leave blank for automatic selection.">
-          <QuestionPicker value={bonus} onChange={setBonus} disabled={locked} excludeIds={dailyIds} placeholder="Choose a bonus question" />
-        </Field>
         <Field label="Note for students (optional)"><input className="input" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" className="accent-violet-500" checked={published} onChange={(e) => setPublished(e.target.checked)} />Published (visible to students on its date)</label>
         {error && <p className="text-sm text-rose-300" role="alert">{error}</p>}
@@ -71,7 +67,7 @@ export default function Challenges() {
 
   return (
     <div className="page">
-      <PageHeader title="Daily challenges" subtitle="Schedule regular questions and choose the bonus problem students can unlock."
+      <PageHeader title="Daily challenges" subtitle="Schedule the questions students will solve each day."
         actions={<Button variant="primary" onClick={() => setEditing({})}><CalendarPlus size={16} />Schedule challenge</Button>} />
       {error ? <ErrorState error={error} onRetry={reload} /> : loading && !data ? <div className="space-y-3"><Skeleton className="h-28" /><Skeleton className="h-28" /></div> : data.items.length === 0 ? (
         <div className="card p-10 text-center text-slate-400">No challenges yet. Add questions to the bank, then schedule your first day.</div>
@@ -83,9 +79,8 @@ export default function Challenges() {
             <div className="lg:w-44"><div className="font-bold text-white">{formatDate(c.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</div>
               <div className="mt-1 flex items-center gap-2"><StatusPill tone={statusTone[c.status]}>{c.status}</StatusPill><span className="text-xs text-slate-500">{c.completions} done</span></div></div>
             <div className="grid flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {[...c.questions, ...(c.bonus ? [c.bonus] : [])].map((q) => (
+              {c.questions.map((q) => (
                 <div key={q.id} className="min-w-0 rounded-xl bg-ink-700/40 px-3 py-2">
-                  {q.id === c.bonus?.id && <div className="text-xs font-medium text-brand-300">Today’s Challenge</div>}
                   <div className="flex items-center justify-between gap-2"><span className="text-sm text-slate-100">{q.title}</span><DifficultyBadge level={q.difficulty} /></div>
                 </div>
               ))}

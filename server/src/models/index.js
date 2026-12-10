@@ -2,7 +2,6 @@ module.exports = {
   User: require('./User'),
   Question: require('./Question'),
   DailyChallenge: require('./DailyChallenge'),
-  BonusSolve: require('./BonusSolve'),
   Completion: require('./Completion'),
   Streak: require('./Streak'),
   VideoSolution: require('./VideoSolution'),

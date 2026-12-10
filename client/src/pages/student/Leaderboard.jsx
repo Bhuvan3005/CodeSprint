@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { EmptyState, ErrorState, PageHeader, Pagination, Skeleton, Tabs } from '../../components/common/ui';
 import { LeaderboardTable, Podium } from '../../components/leaderboard/LeaderboardTable';
 
-const tabs = [{ value: 'global', label: 'Global' }, { value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }, { value: 'challenge', label: 'Today’s Challenge' }];
+const tabs = [{ value: 'global', label: 'Global' }, { value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }];
 
 export default function Leaderboard() {
   const { user } = useAuth();

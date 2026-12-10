@@ -7,7 +7,6 @@ const schema = new mongoose.Schema({
     type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }],
     validate: [(v) => v.length > 0 && new Set(v.map(String)).size === v.length, 'Questions must be unique and non-empty'],
   },
-  bonusQuestion: { type: mongoose.Schema.Types.ObjectId, ref: 'Question' },
   published: { type: Boolean, default: true, index: true },
   note: { type: String, maxlength: 300 },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

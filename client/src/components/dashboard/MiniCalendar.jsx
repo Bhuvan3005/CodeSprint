@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Check, ChevronLeft, ChevronRight, ExternalLink, PlayCircle, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
 import { useFetch } from '../../hooks/useFetch';
 import { challengeApi } from '../../services';
 import { DifficultyBadge, Skeleton } from '../common/ui';
+import SolutionLink from '../editorials/SolutionLink';
 import { cn } from '../../utils/format';
 
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -34,10 +34,10 @@ function DayDetail({ date, onClose }) {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2"><span className={cn('text-sm font-medium', q.completed ? 'text-white' : 'text-zinc-300')}>{q.title}</span><DifficultyBadge level={q.difficulty} /></div>
-                    <div className="mt-1 flex items-center gap-3 text-xs">
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs">
                       <span className={q.completed ? 'text-emerald-400' : 'text-zinc-500'}>{q.completed ? 'Solved' : 'Not solved'}</span>
                       <a href={q.leetcodeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-zinc-400 hover:text-white">LeetCode <ExternalLink size={11} /></a>
-                      {q.hasVideo && <Link to={`/videos/${q.slug}`} className="inline-flex items-center gap-1 text-brand-400 hover:underline"><PlayCircle size={12} />Solution</Link>}
+                      <SolutionLink slug={q.slug} />
                     </div>
                   </div>
                 </li>

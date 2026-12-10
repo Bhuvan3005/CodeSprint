@@ -144,22 +144,22 @@ test('challenge validation: exactly two, unique, no duplicate date, no past date
   assert.equal((await admin.post('/api/admin/challenges').send({ date: today, questions: [qs[0].id, qs[0].id] })).status, 400);
   assert.equal((await admin.post('/api/admin/challenges').send({ date: dates.addDays(today, -2), questions: [qs[0].id, qs[1].id] })).status, 400);
   assert.equal((await admin.post('/api/admin/challenges').send({
-    date: today, questions: [qs[0].id, qs[1].id], bonusQuestion: qs[0].id,
-  })).body.code, 'DUPLICATE_QUESTION');
+    date: today, questions: [qs[0].id, qs[1].id, qs[2].id],
+  })).status, 400);
   const ok = await editor.post('/api/admin/challenges').send({
-    date: today, questions: [qs[0].id, qs[1].id], bonusQuestion: qs[2].id,
+    date: today, questions: [qs[0].id, qs[1].id],
   });
   assert.equal(ok.status, 201, JSON.stringify(ok.body));
   todayChallenge = ok.body.challenge;
   assert.equal((await admin.post('/api/admin/challenges').send({ date: today, questions: [qs[2].id, qs[3].id] })).status, 409);
   const sched = await admin.post('/api/admin/challenges').send({ date: tomorrow, questions: [qs[2].id, qs[3].id] });
   assert.equal(sched.status, 201);
-  const updated = await admin.put(`/api/admin/challenges/${sched.body.challenge._id}`).send({ bonusQuestion: qs[1].id });
+  const updated = await admin.put(`/api/admin/challenges/${sched.body.challenge._id}`).send({ note: 'Scheduled practice' });
   assert.equal(updated.status, 200);
   const list = await admin.get('/api/admin/challenges');
   assert.deepEqual(list.body.items.map((c) => c.status).sort(), ['live', 'scheduled']);
-  assert.equal(list.body.items.find((c) => c.date === today).bonus.id, qs[2].id);
-  assert.equal(list.body.items.find((c) => c.date === tomorrow).bonus.leetcodeUrl, qs[1].leetcodeUrl);
+  assert.equal(list.body.items.find((c) => c.date === tomorrow).note, 'Scheduled practice');
+  assert.ok(list.body.items.every((challenge) => !Object.hasOwn(challenge, 'bonus')));
   const prev = await admin.get(`/api/admin/challenges/${todayChallenge._id}/preview`);
   assert.equal(prev.body.challenge.questions.length, 2);
   // Question in use cannot be deleted
@@ -171,7 +171,8 @@ test('student sees today only, scheduled challenges are hidden', async () => {
   await a.post('/api/auth/login').send({ email: 's1@test.dev', password: 'Passw0rd!x' });
   const t = await a.get('/api/challenges/today');
   assert.equal(t.body.challenge.questions.length, 2);
-  assert.equal(t.body.challenge.bonus, null);
+  assert.equal(t.body.challenge.total, 2);
+  assert.equal(Object.hasOwn(t.body.challenge, 'bonus'), false);
   assert.equal(t.body.challenge.questions[0].leetcodeUrl, 'https://leetcode.com/problems/two-sum/');
   assert.equal(t.body.challenge.questions[0].completed, false);
   assert.equal((await a.get(`/api/challenges/${dates.addDays(dates.todayKey(), 1)}`)).status, 404);
@@ -206,13 +207,13 @@ test('completion flow: points, duplicates, bonus, streak, badges', async () => {
   assert.equal(await M.PointsTransaction.countDocuments({ user: u3._id }), 1);
   const me = await a.get('/api/users/me/dashboard');
   assert.equal(me.body.dashboard.todayChallenge.questions.every((q) => q.completed), true);
-  assert.equal(me.body.dashboard.todayChallenge.bonus.id, qs[2].id);
+  assert.equal(Object.hasOwn(me.body.dashboard.todayChallenge, 'bonus'), false);
   assert.equal(me.body.dashboard.user.totalPoints, 30);
   assert.equal(me.body.dashboard.rank, 1);
   assert.ok(me.body.dashboard.badges.length >= 2);
   // locked challenge: cannot swap questions or delete after completions
   assert.equal((await admin.put(`/api/admin/challenges/${todayChallenge._id}`).send({ questions: [qs[2].id, qs[3].id] })).status, 409);
-  assert.equal((await admin.put(`/api/admin/challenges/${todayChallenge._id}`).send({ bonusQuestion: qs[3].id })).status, 409);
+  assert.equal((await admin.put(`/api/admin/challenges/${todayChallenge._id}`).send({ bonusQuestion: qs[3].id })).status, 400);
   assert.equal((await admin.delete(`/api/admin/challenges/${todayChallenge._id}`)).status, 409);
 });
 
@@ -337,7 +338,10 @@ test('video library: admin-only signing, verified MP4s, replacement and deletion
   assert.equal((await st.get('/api/videos')).body.items.length, 0);
   assert.equal((await st.get(`/api/videos/${id}`)).status, 404);
   assert.equal((await st.get('/api/videos/two-sum')).status, 404);
-  assert.equal((await st.get('/api/editorials/two-sum')).status, 404);
+  const upcoming = await st.get('/api/editorials/two-sum');
+  assert.equal(upcoming.status, 200);
+  assert.equal(upcoming.body.question.hasVideo, false);
+  assert.equal(upcoming.body.editorial, null);
 
   assert.equal((await admin.patch(`/api/admin/videos/${id}/publish`).send({ published: true })).status, 200);
   const publishedQuestion = await fetchRoadmapQuestion();
@@ -446,7 +450,11 @@ test('written editorials can be drafted and published by admins and are grouped 
   assert.equal((await admin.put(adminPath).send({ ...draft, intuition: '', published: true })).status, 400);
   assert.equal((await admin.put(adminPath).send(draft)).status, 200);
   assert.equal((await admin.get(adminPath)).body.editorial.intuition, draft.intuition);
-  assert.equal((await student.get(detailPath)).status, 404);
+  const upcoming = await student.get(detailPath);
+  assert.equal(upcoming.status, 200);
+  assert.equal(upcoming.body.question.hasEditorial, false);
+  assert.equal(upcoming.body.editorial, null);
+  assert.equal((await student.get('/api/editorials/unknown-question')).status, 404);
   assert.equal((await student.get('/api/editorials')).body.items.length, 0);
   assert.equal((await admin.put(adminPath).send({ ...draft, published: true })).status, 200);
   const result = await student.get(detailPath);
@@ -461,7 +469,9 @@ test('written editorials can be drafted and published by admins and are grouped 
   assert.equal(dashboard.body.dashboard.todayChallenge.questions[0].hasEditorial, true);
   assert.equal(dashboard.body.dashboard.todayChallenge.questions[0].editorial, undefined);
   assert.equal((await admin.put(adminPath).send(draft)).status, 200);
-  assert.equal((await student.get(detailPath)).status, 404);
+  const unpublished = await student.get(detailPath);
+  assert.equal(unpublished.status, 200);
+  assert.equal(unpublished.body.editorial, null);
 });
 
 test('leaderboards: global order, weekly, private college, search, pagination, no client writes', async () => {
@@ -674,9 +684,10 @@ test('Google sign-in requires verified identity and a completed student profile'
   await legacy.post('/api/auth/login').send({ email: identity.email, password }).expect(401);
 });
 
-test('scheduled verification finds missed solves and credits Today’s Challenge once', async () => {
+test('scheduled verification credits assigned solves once and excludes legacy bonus questions', async () => {
   const student = agent();
   assert.equal((await student.post('/api/auth/register').send(reg(101))).status, 201);
+  await M.DailyChallenge.collection.updateOne({ date: dates.todayKey() }, { $set: { bonusQuestion: new mongoose.Types.ObjectId(qs[2].id) } });
 
   const priorSecret = process.env.CRON_SECRET;
   process.env.CRON_SECRET = 'cron-test-secret';
@@ -686,29 +697,30 @@ test('scheduled verification finds missed solves and credits Today’s Challenge
     const first = await run();
     assert.equal(first.status, 200, JSON.stringify(first.body));
     assert.ok(first.body.credited >= 2);
-    assert.ok(first.body.bonusCredited >= 1);
+    assert.equal(Object.hasOwn(first.body, 'bonusCredited'), false);
     const result = await student.get('/api/challenges/today');
     assert.equal(result.body.challenge.completedCount, 2);
-    assert.equal(result.body.challenge.bonus.completed, true);
-    assert.equal((await student.post('/api/completions').send({ questionId: result.body.challenge.bonus.id })).status, 409);
-    const board = await student.get('/api/leaderboard/challenge?search=Student%20101');
-    assert.equal(board.status, 200, JSON.stringify(board.body));
-    assert.equal(board.body.items[0].points, 1);
+    assert.equal(result.body.challenge.total, 2);
+    assert.equal((await student.post('/api/completions').send({ questionId: qs[2].id })).body.code, 'NOT_ASSIGNED');
+    assert.equal((await student.get('/api/leaderboard/challenge')).status, 404);
     const dashboard = await student.get('/api/users/me/dashboard');
     const settings = await M.Setting.findOne();
     assert.equal(dashboard.body.dashboard.user.totalPoints,
       settings.scoring.firstQuestion + settings.scoring.secondQuestion + settings.scoring.bothBonus);
     const second = await run();
     assert.equal(second.body.credited, 0);
-    assert.equal(second.body.bonusCredited, 0);
 
     const pastDate = dates.addDays(dates.todayKey(), -2);
-    await M.DailyChallenge.create({ date: pastDate, questions: [qs[0].id, qs[1].id], bonusQuestion: qs[3].id });
+    const pastDay = await M.DailyChallenge.create({ date: pastDate, questions: [qs[0].id, qs[1].id] });
+    await M.DailyChallenge.collection.updateOne({ _id: pastDay._id }, { $set: { bonusQuestion: new mongoose.Types.ObjectId(qs[3].id) } });
     const history = await student.get('/api/challenges/history');
     const past = history.body.items.find((day) => day.date === pastDate);
     assert.equal(past.questions[0].leetcodeUrl, qs[0].leetcodeUrl);
-    assert.equal(past.bonus.leetcodeUrl, qs[3].leetcodeUrl);
-    assert.equal(past.bonus.completed, false);
+    assert.equal(past.questions.length, 2);
+    assert.equal(Object.hasOwn(past, 'bonus'), false);
+    const adminUpdate = await admin.put(`/api/admin/challenges/${pastDay.id}`).send({ note: 'Historical challenge' });
+    assert.equal(adminUpdate.status, 200);
+    assert.equal(Object.hasOwn(adminUpdate.body.challenge, 'bonusQuestion'), false);
   } finally {
     if (priorSecret === undefined) delete process.env.CRON_SECRET;
     else process.env.CRON_SECRET = priorSecret;

@@ -1,7 +1,7 @@
-import { BookOpen, Check, Clock, ExternalLink, PlayCircle, Tag } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Check, Clock, ExternalLink, Tag } from 'lucide-react';
 import { DifficultyBadge, Spinner } from '../common/ui';
 import Button from '../common/Button';
+import SolutionLink, { VideoSolutionLink } from '../editorials/SolutionLink';
 import { cn } from '../../utils/format';
 
 // Artwork tint by difficulty, with one large hexagon outline (from the logo) cropped into the corner.
@@ -34,31 +34,27 @@ export default function ChallengeCard({ question: q, onComplete, busy, readOnly,
       <div className="flex flex-1 flex-col px-3 pb-2 pt-4">
         {q.topics?.length > 0 && <div className="flex items-center gap-1.5 text-xs text-zinc-500"><Tag size={12} />{q.topics.slice(0, 3).join(' · ')}</div>}
         <div className="mt-1.5 flex items-start justify-between gap-3">
-          {q.isBonus && <span className="sr-only">Today’s Challenge</span>}
           <h3 className={cn('text-lg font-semibold leading-snug', q.completed && 'text-zinc-400')}>{q.title}</h3>
           <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-xs text-zinc-400"><Clock size={13} />~{q.recommendedMinutes} min</span>
         </div>
         {q.description && <p className="mt-2 line-clamp-2 text-sm text-zinc-400">{q.description}</p>}
-        {!readOnly && (
-          <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
-            {q.completed ? (
-              <>
-                <span className="text-sm font-medium text-emerald-400">Done · verified on LeetCode</span>
-                <a className="rounded-lg px-3 py-2 text-sm text-brand-300 hover:underline focus-visible:outline" href={q.leetcodeUrl} target="_blank" rel="noopener noreferrer">Solve Problem</a>
-              </>
-            ) : (
-              <>
-                <Button href={q.leetcodeUrl} target="_blank" variant="primary">Solve Problem <ExternalLink size={14} /></Button>
-                <Button variant="ghost" disabled={blocked} onClick={() => onComplete?.(q)}>
-                  {busy ? <Spinner /> : null}{busy ? 'Verifying' : 'I solved it'}
-                </Button>
-              </>
-            )}
-            {q.hasEditorial && <Link to={`/editorials/${q.slug}`} className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-sm text-brand-300 hover:bg-ink-700"><BookOpen size={14} />View Solution</Link>}
-            {q.hasVideo && <Link to={`/editorials/${q.slug}?tab=video`} className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-sm text-brand-300 hover:bg-ink-700"><PlayCircle size={14} />Video</Link>}
-          </div>
-        )}
-        {readOnly && q.completed && <span className="mt-4 text-sm font-medium text-emerald-400">Verified</span>}
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
+          {readOnly ? (q.completed && <span className="text-sm font-medium text-emerald-400">Verified</span>) : q.completed ? (
+            <>
+              <span className="text-sm font-medium text-emerald-400">Done · verified on LeetCode</span>
+              <a className="rounded-lg px-3 py-2 text-sm text-brand-300 hover:underline focus-visible:outline" href={q.leetcodeUrl} target="_blank" rel="noopener noreferrer">Solve Problem</a>
+            </>
+          ) : (
+            <>
+              <Button href={q.leetcodeUrl} target="_blank" variant="primary">Solve Problem <ExternalLink size={14} /></Button>
+              <Button variant="ghost" disabled={blocked} onClick={() => onComplete?.(q)}>
+                {busy ? <Spinner /> : null}{busy ? 'Verifying' : 'I solved it'}
+              </Button>
+            </>
+          )}
+          <SolutionLink slug={q.slug} />
+          {q.hasVideo && <VideoSolutionLink slug={q.slug} title={q.title} />}
+        </div>
       </div>
     </article>
   );

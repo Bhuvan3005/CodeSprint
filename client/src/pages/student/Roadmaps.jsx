@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
-import Button from '../../components/common/Button';
-import { DifficultyBadge, EmptyState, ErrorState, Modal, PageHeader, Pagination, Skeleton } from '../../components/common/ui';
-import VideoPlayer from '../../components/videos/VideoPlayer';
+import { DifficultyBadge, EmptyState, ErrorState, PageHeader, Pagination, Skeleton } from '../../components/common/ui';
+import SolutionLink from '../../components/editorials/SolutionLink';
 import { useToast } from '../../context/ToastContext';
 import { useFetch } from '../../hooks/useFetch';
-import { challengeApi, roadmapApi, videoApi } from '../../services';
+import { challengeApi, roadmapApi } from '../../services';
 import { formatDate } from '../../utils/format';
 
 export function Roadmaps() {
   const [page, setPage] = useState(1);
-  const [question, setQuestion] = useState(null);
   const { data, loading, error, reload } = useFetch(() => challengeApi.roadmap({ page }), [page]);
 
   useEffect(() => {
@@ -44,8 +42,7 @@ export function Roadmaps() {
                     </a>
                     <DifficultyBadge level={item.difficulty} />
                     {item.completed && <span className="text-xs font-semibold text-emerald-300">Solved</span>}
-                    {item.hasEditorial && <Button variant="ghost" size="sm" to={`/editorials/${item.slug}`}>View Solution</Button>}
-                    {item.hasVideo && <Button variant="ghost" size="sm" onClick={() => setQuestion(item)}>Watch Solution</Button>}
+                    <SolutionLink slug={item.slug} />
                   </li>
                 ))}
               </ol>
@@ -54,25 +51,13 @@ export function Roadmaps() {
           <Pagination pagination={data.pagination} onPage={setPage} />
         </div>
       )}
-      {question && <SolutionModal question={question} onClose={() => setQuestion(null)} />}
     </div>
-  );
-}
-
-function SolutionModal({ question, onClose }) {
-  const { data, loading, error, reload } = useFetch(() => videoApi.get(encodeURIComponent(question.slug)), [question.slug]);
-  return (
-    <Modal open wide title={data?.video.title || question.title} onClose={onClose}>
-      {error ? <ErrorState error={error} onRetry={reload} /> : loading ? <Skeleton className="aspect-video" /> :
-        <VideoPlayer src={data.video.secureUrl} chapters={data.video.chapters} />}
-    </Modal>
   );
 }
 
 function RoadmapContent({ id }) {
   const { data, loading, error, reload } = useFetch(() => roadmapApi.get(id), [id]);
   const toast = useToast();
-  const [question, setQuestion] = useState(null);
   const [saving, setSaving] = useState(null);
 
   const toggle = async (item) => {
@@ -109,8 +94,7 @@ function RoadmapContent({ id }) {
                         {item.title}<ExternalLink size={14} className="shrink-0 text-slate-400" />
                       </a>
                       <DifficultyBadge level={item.difficulty} />
-                      {item.hasEditorial && <Button variant="ghost" size="sm" to={`/editorials/${item.slug}`}>View Solution</Button>}
-                      {item.hasVideo && <Button variant="ghost" size="sm" onClick={() => setQuestion(item)}>Watch Solution</Button>}
+                      <SolutionLink slug={item.slug} />
                     </li>
                   ))}
                 </ul>
@@ -118,7 +102,6 @@ function RoadmapContent({ id }) {
             ))}
           </section>
         ))}
-      {question && <SolutionModal question={question} onClose={() => setQuestion(null)} />}
     </div>
   );
 }

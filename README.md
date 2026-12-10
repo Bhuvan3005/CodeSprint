@@ -18,7 +18,7 @@ A full-stack platform where college students across India practise Data Structur
 - Dashboard: streaks, points, rank, today's two challenges, activity heatmap and achievements.
 - Daily challenges: *Solve* opens LeetCode in a new tab. Completion is verified against the student's public LeetCode profile, and past challenges include direct problem links.
 - Streak engine + GitHub-style heatmap, monthly activity, longest streak.
-- Leaderboards: Global / Weekly / Monthly / Today’s Challenge, podium for top 3, search, pagination, "your position".
+- Leaderboards: Global, Weekly, and Monthly with a top-three podium, search, pagination, and your position.
 - Video library: search, difficulty and topic filters, player with clickable chapters, related solutions. Unpublished videos are 404 to students.
 
 **Host / editor panel** - `/admin` (ADMIN and EDITOR only)
@@ -114,7 +114,7 @@ The API suite runs through the Vercel entry point against the replica set config
 4. In GitHub, open **Settings → Secrets and variables → Actions**. Under **Variables**, add `CODESPRINT_URL` with the public production Vercel origin. Under **Secrets**, add `CRON_SECRET` with the same value as the Vercel Production secret.
 5. In GitHub, open **Actions → Sync LeetCode solves → Run workflow** on `main` to verify the setup. The workflow is scheduled every two hours at minute 17 UTC. GitHub can delay scheduled runs, and public repositories may need to re-enable the workflow after 60 days without activity.
 
-The job checks the current and previous challenge day against each active student’s recent public LeetCode submissions. Students can use **I solved it** for immediate verification. Today’s Challenge rotates through the question bank and unlocks after a student completes every regular problem. It requires at least one additional question in the bank. Each verified bonus adds one point to the Today’s Challenge leaderboard.
+The job checks the assigned questions for the current and previous challenge day against each active student’s recent public LeetCode submissions. Students can use **I solved it** for immediate verification.
 
 **Google sign-in:** create a Web application OAuth client in Google Cloud. Add the frontend's callback to its authorized redirect URIs, for example `http://localhost:5173/api/auth/google/callback` for Vite or `https://YOUR-SITE.vercel.app/api/auth/google/callback` for Vercel. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the Express environment. The first origin in `CLIENT_URL` must match the callback origin, and the frontend must proxy `/api` to Express. New Google users complete their student profile before they get an app session. Existing accounts can switch to Google using a matching verified Gmail or Google Workspace address. The old password and active sessions are retired when the account is linked.
 
@@ -133,7 +133,7 @@ Lists are paginated with `?page=&limit=` and return `{ items, pagination: { page
 **Questions** `GET /questions?search&difficulty&topic` · `GET /questions/:idOrSlug`
 **Challenges** `GET /challenges/today` · `GET /challenges/history` · `GET /challenges/:date` (never future dates)
 **Completions** `POST /completions {questionId}` · `GET /completions/me`
-**Leaderboard** `GET /leaderboard/{global|weekly|monthly|challenge}?search&page&limit`
+**Leaderboard** `GET /leaderboard/{global|weekly|monthly}?search&page&limit`
 **Videos** `GET /videos?search&difficulty&topic&roadmap` · `GET /videos/:idOrQuestionSlug` (published only)
 **Roadmaps** `GET /roadmaps` · `GET /roadmaps/:id` · `GET /roadmaps/:id/progress` · `PUT /roadmaps/:id/progress {questionId, done}`
 

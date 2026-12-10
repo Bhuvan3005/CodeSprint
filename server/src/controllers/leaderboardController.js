@@ -17,8 +17,3 @@ const period = (type) => asyncHandler(async (req, res) => {
 });
 exports.weekly = period('weekly');
 exports.monthly = period('monthly');
-
-exports.challenge = asyncHandler(async (req, res) => {
-  const p = parsePage(req.query, { defaultLimit: 20 });
-  respond(res, p.page, p.limit, await lb.challengeBoard({ ...p, search: req.query.search, meId: req.user?._id }));
-});

@@ -1,15 +1,14 @@
-const { DailyChallenge, Completion, Question, BonusSolve } = require('../models');
+const { DailyChallenge, Completion, Question } = require('../models');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { todayKey, isValidDateKey } = require('../utils/dates');
 const { parsePage, pageMeta } = require('../utils/pagination');
-const { serializeQuestion, serializeQuestions } = require('../services/questionSerializer');
-const { assignBonus, hasFinishedDaily } = require('../services/bonusService');
+const { serializeQuestions } = require('../services/questionSerializer');
 const { getSettings } = require('../services/settingsService');
 
 const populateQuestions = { path: 'questions', populate: { path: 'videoSolution', select: 'published' } };
 
-async function shapeForStudent(challenge, userId, isToday = false) {
+async function shapeForStudent(challenge, userId) {
   let done = new Set();
   if (userId) {
     const rows = await Completion.find({ user: userId, challenge: challenge._id, voided: false }).lean();
@@ -17,17 +16,7 @@ async function shapeForStudent(challenge, userId, isToday = false) {
   }
   const questions = serializeQuestions(challenge.questions).map((q) => ({ ...q, completed: done.has(String(q.id)) }));
   const completedCount = questions.filter((q) => q.completed).length;
-  let bonus = null;
-  if (userId && (!isToday || hasFinishedDaily(challenge, done))) {
-    const question = isToday ? await assignBonus(challenge) : challenge.bonusQuestion && await Question.findById(challenge.bonusQuestion).lean();
-    if (question) {
-      await Question.populate(question, { path: 'videoSolution', select: 'published' });
-      const completed = !!(await BonusSolve.exists({ user: userId, challenge: challenge._id, question: question._id }));
-      bonus = { ...serializeQuestion(question), completed, isBonus: true };
-    }
-  }
   return {
-    bonus,
     id: challenge._id, date: challenge.date, note: challenge.note, questions,
     completedCount, total: questions.length, perfect: questions.length > 0 && completedCount === questions.length,
   };
@@ -36,7 +25,7 @@ async function shapeForStudent(challenge, userId, isToday = false) {
 exports.today = asyncHandler(async (req, res) => {
   const date = todayKey();
   const c = await DailyChallenge.findOne({ date, published: true }).populate(populateQuestions).lean();
-  res.json({ success: true, date, challenge: c ? await shapeForStudent(c, req.user._id, true) : null });
+  res.json({ success: true, date, challenge: c ? await shapeForStudent(c, req.user._id) : null });
 });
 
 exports.history = asyncHandler(async (req, res) => {
@@ -79,7 +68,7 @@ exports.byDate = asyncHandler(async (req, res) => {
   if (date > todayKey()) throw new AppError(404, 'No challenge for that date', 'NOT_FOUND');
   const c = await DailyChallenge.findOne({ date, published: true }).populate(populateQuestions).lean();
   if (!c) throw new AppError(404, 'No challenge for that date', 'NOT_FOUND');
-  res.json({ success: true, challenge: await shapeForStudent(c, req.user._id, date === todayKey()) });
+  res.json({ success: true, challenge: await shapeForStudent(c, req.user._id) });
 });
 
 // ---- Admin / editor ----
@@ -90,20 +79,10 @@ async function validateQuestions(ids, expectedCount) {
   if (found !== ids.length) throw new AppError(400, 'One or more questions do not exist', 'VALIDATION');
 }
 
-async function validateBonusQuestion(bonusQuestion, dailyQuestions) {
-  if (!bonusQuestion) return;
-  if (dailyQuestions.some((q) => String(q).toLowerCase() === bonusQuestion.toLowerCase())) {
-    throw new AppError(400, 'Today’s Challenge must be different from the regular questions', 'DUPLICATE_QUESTION');
-  }
-  if (!(await Question.exists({ _id: bonusQuestion }))) {
-    throw new AppError(400, 'Today’s Challenge question does not exist', 'VALIDATION');
-  }
-}
-
-const adminPopulate = ['questions', 'bonusQuestion'].map((path) => ({
-  path, select: 'title slug difficulty topics leetcodeUrl number recommendedMinutes featured videoSolution editorialPublished',
+const adminPopulate = {
+  path: 'questions', select: 'title slug difficulty topics leetcodeUrl number recommendedMinutes featured videoSolution editorialPublished',
   populate: { path: 'videoSolution', select: 'published' },
-}));
+};
 
 exports.adminList = asyncHandler(async (req, res) => {
   const { page, limit, skip } = parsePage(req.query, { defaultLimit: 15 });
@@ -131,41 +110,34 @@ exports.adminList = asyncHandler(async (req, res) => {
       completions: cMap.get(String(c._id)) || 0,
       locked: cMap.has(String(c._id)),
       questions: serializeQuestions(c.questions),
-      bonus: c.bonusQuestion ? serializeQuestion(c.bonusQuestion) : null,
     })),
     pagination: pageMeta(page, limit, total),
   });
 });
 
 exports.create = asyncHandler(async (req, res) => {
-  const { date, questions, bonusQuestion, published = true, note } = req.body;
+  const { date, questions, published = true, note } = req.body;
   if (date < todayKey()) throw new AppError(400, 'Challenges cannot be created for past dates', 'VALIDATION');
   if (!isValidDateKey(date)) throw new AppError(400, 'Invalid date', 'VALIDATION');
   const settings = await getSettings();
   await validateQuestions(questions, settings.dailyQuestionCount);
-  await validateBonusQuestion(bonusQuestion, questions);
-  const c = await DailyChallenge.create({ date, questions, bonusQuestion, published, note, createdBy: req.user._id });
+  const c = await DailyChallenge.create({ date, questions, published, note, createdBy: req.user._id });
   await c.populate(adminPopulate);
   res.status(201).json({ success: true, challenge: c });
 });
 
 exports.update = asyncHandler(async (req, res) => {
-  const c = await DailyChallenge.findById(req.params.id);
+  const c = await DailyChallenge.findById(req.params.id).select('date questions published note createdBy createdAt updatedAt');
   if (!c) throw new AppError(404, 'Challenge not found', 'NOT_FOUND');
   const hasCompletions = await Completion.exists({ challenge: c._id });
-  const { questions, bonusQuestion, date, published, note } = req.body;
-  if ((questions || bonusQuestion !== undefined || (date && date !== c.date)) && hasCompletions) {
+  const { questions, date, published, note } = req.body;
+  if ((questions || (date && date !== c.date)) && hasCompletions) {
     throw new AppError(409, 'Students have already completed this challenge. You can only unpublish it or edit the note.', 'LOCKED');
   }
   if (questions) {
     const settings = await getSettings();
     await validateQuestions(questions, settings.dailyQuestionCount);
     c.questions = questions;
-  }
-  if (questions || bonusQuestion !== undefined) {
-    const nextBonus = bonusQuestion === undefined ? c.bonusQuestion?.toString() : bonusQuestion;
-    await validateBonusQuestion(nextBonus, c.questions);
-    if (bonusQuestion !== undefined) c.bonusQuestion = bonusQuestion;
   }
   if (date && date !== c.date) {
     if (!isValidDateKey(date) || date < todayKey()) throw new AppError(400, 'Invalid or past date', 'VALIDATION');

@@ -60,7 +60,7 @@ exports.dashboard = asyncHandler(async (req, res) => {
     Roadmap.find({ published: true }).sort({ order: 1 }).lean(),
   ]);
 
-  const todayChallenge = challenge ? await shapeForStudent(challenge, user._id, true) : null;
+  const todayChallenge = challenge ? await shapeForStudent(challenge, user._id) : null;
 
   const week = [];
   const byDate = new Map(heatmapWeek.map((h) => [h.date, h.count]));

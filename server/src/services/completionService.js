@@ -7,8 +7,6 @@ const { getSettings } = require('./settingsService');
 const { awardPoints, reverseForCompletion } = require('./pointsService');
 const streakService = require('./streakService');
 const badgeService = require('./badgeService');
-const { assignBonus, hasFinishedDaily, creditBonus } = require('./bonusService');
-const { leetcodePublic } = require('./verification');
 const { verifyCompletion } = require('./verification');
 
 /**
@@ -24,14 +22,6 @@ async function recordCompletion(user, questionId) {
   const challenge = await DailyChallenge.findOne({ date, published: true });
   if (!challenge) throw new AppError(404, "There is no challenge published for today", 'NO_CHALLENGE');
   if (!challenge.questions.some((q) => String(q) === String(questionId))) {
-    const done = await Completion.distinct('question', { user: user._id, challenge: challenge._id, voided: false });
-    if (hasFinishedDaily(challenge, new Set(done.map(String)))) {
-      const bonus = await assignBonus(challenge);
-      if (bonus && String(bonus._id) === String(questionId)) {
-        const verification = await leetcodePublic.verify({ user, question: bonus, date });
-        return creditBonus(user, challenge, bonus, verification);
-      }
-    }
     throw new AppError(400, "That question is not part of today's challenge", 'NOT_ASSIGNED');
   }
 
