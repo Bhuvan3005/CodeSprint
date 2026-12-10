@@ -110,12 +110,12 @@ staff.put('/challenges/:id', validObjectId('id'), b(s.challengePatch), challenge
 staff.delete('/challenges/:id', validObjectId('id'), challenges.remove);
 
 staff.get('/videos/config', videos.config);
-staff.post('/videos/signature', videos.signature);
+staff.post('/videos/signature', requireAdmin, b(z.object({}).strict().optional()), videos.signature);
 staff.get('/videos', q(s.videoListQuery), videos.adminList);
-staff.post('/videos', b(s.videoBody), videos.create);
+staff.post('/videos', requireAdmin, b(s.videoBody), videos.create);
 staff.put('/videos/:id', validObjectId('id'), b(s.videoPatch), videos.update);
 staff.patch('/videos/:id/publish', validObjectId('id'), b(z.object({ published: z.boolean() }).strict()), videos.setPublished);
-staff.delete('/videos/:id', validObjectId('id'), videos.remove);
+staff.delete('/videos/:id', requireAdmin, validObjectId('id'), videos.remove);
 
 staff.get('/roadmaps', roadmaps.adminList);
 staff.get('/roadmaps/:id', validObjectId('id'), roadmaps.adminGet);

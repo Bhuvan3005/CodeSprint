@@ -11,13 +11,20 @@ export default function VideoPlayer({ src, poster, chapters = [] }) {
   const active = [...chapters].reverse().find((c) => now >= c.startSeconds);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
-      <div className="overflow-hidden rounded-2xl border border-ink-500/60 bg-black">
+    <div className={cn('grid gap-4', chapters.length > 0 && 'lg:grid-cols-[minmax(0,1fr)_240px]')}>
+      <div className="min-w-0 overflow-hidden rounded-2xl border border-ink-500/60 bg-black">
         <video ref={ref} src={src} poster={poster} controls preload="metadata" playsInline className="aspect-video w-full"
           onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} />
       </div>
+      <label className="flex items-center gap-2 text-sm text-slate-300 lg:col-start-1 lg:row-start-2">
+        Playback speed
+        <select className="rounded-lg border border-ink-500 bg-ink-900 px-2 py-1" defaultValue={1}
+          onChange={(event) => { if (ref.current) ref.current.playbackRate = Number(event.target.value); }}>
+          {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => <option key={rate} value={rate}>{rate}x</option>)}
+        </select>
+      </label>
       {chapters.length > 0 && (
-        <aside className="card max-h-[420px] overflow-y-auto p-3">
+        <aside className="card max-h-[420px] overflow-y-auto p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div className="mb-2 flex items-center gap-2 px-2 text-xs font-semibold uppercase tracking-wider text-slate-400"><ListVideo size={14} />Chapters</div>
           <ul>
             {chapters.map((c) => (

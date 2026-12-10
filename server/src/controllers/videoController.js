@@ -59,6 +59,7 @@ exports.get = asyncHandler(async (req, res) => {
 
 // ---- Admin / editor ----
 exports.signature = asyncHandler(async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
   res.json({ success: true, upload: cloud.createUploadSignature() });
 });
 
@@ -83,15 +84,11 @@ exports.adminList = asyncHandler(async (req, res) => {
   res.json({ success: true, items: rows.map((v) => ({ ...v, id: v._id, question: v.questionId })), pagination: pageMeta(page, limit, total) });
 });
 
-async function resolveAsset(body) {
-  if (env.isTest) {
-    // Tests run without Cloudinary credentials; trust the supplied metadata.
-    return {
-      secureUrl: body.secureUrl || `https://res.cloudinary.com/test/video/upload/${body.cloudinaryPublicId}.mp4`,
-      duration: body.duration || 0, bytes: body.bytes, format: body.format, thumbnailUrl: body.thumbnailUrl,
-    };
+async function resolveAsset(publicId) {
+  if (await VideoSolution.exists({ cloudinaryPublicId: publicId })) {
+    throw new AppError(409, 'This Cloudinary asset is already attached to a question', 'DUPLICATE');
   }
-  return cloud.inspectUploadedVideo(body.cloudinaryPublicId);
+  return cloud.inspectUploadedVideo(publicId);
 }
 
 exports.create = asyncHandler(async (req, res) => {
@@ -101,12 +98,16 @@ exports.create = asyncHandler(async (req, res) => {
   if (await VideoSolution.exists({ questionId: question._id })) {
     throw new AppError(409, 'This question already has a video. Edit or replace it instead.', 'DUPLICATE');
   }
-  const asset = await resolveAsset(b);
-  const video = await VideoSolution.create({
-    ...b, ...asset, difficulty: b.difficulty || question.difficulty,
-    topics: b.topics && b.topics.length ? b.topics : question.topics, uploadedBy: req.user._id, published: !!b.published,
+  const asset = await resolveAsset(b.cloudinaryPublicId);
+  const video = await mongoose.connection.transaction(async () => {
+    const created = await VideoSolution.create({
+      ...b, ...asset, difficulty: b.difficulty || question.difficulty,
+      topics: b.topics && b.topics.length ? b.topics : question.topics, uploadedBy: req.user._id, published: !!b.published,
+    });
+    const linked = await Question.updateOne({ _id: question._id }, { videoSolution: created._id });
+    if (!linked.matchedCount) throw new AppError(409, 'The selected question was deleted', 'CONFLICT');
+    return created;
   });
-  await Question.updateOne({ _id: question._id }, { videoSolution: video._id });
   res.status(201).json({ success: true, video });
 });
 
@@ -114,33 +115,49 @@ exports.update = asyncHandler(async (req, res) => {
   const video = await VideoSolution.findById(req.params.id);
   if (!video) throw new AppError(404, 'Video not found', 'NOT_FOUND');
   const b = req.body;
+  const previousQuestion = video.questionId;
 
   if (b.questionId && String(b.questionId) !== String(video.questionId)) {
     const target = await Question.findById(b.questionId);
     if (!target) throw new AppError(400, 'The selected question does not exist', 'VALIDATION');
     if (await VideoSolution.exists({ questionId: target._id })) throw new AppError(409, 'That question already has a video', 'DUPLICATE');
-    await Question.updateOne({ _id: video.questionId }, { $unset: { videoSolution: 1 } });
-    await Question.updateOne({ _id: target._id }, { videoSolution: video._id });
     video.questionId = target._id;
   }
 
   // Replacing the video file: verify the new asset first, then remove the old one.
   let oldPublicId = null;
   if (b.cloudinaryPublicId && b.cloudinaryPublicId !== video.cloudinaryPublicId) {
-    const asset = await resolveAsset(b);
+    if (req.user.role !== 'ADMIN') throw new AppError(403, 'Only admins can replace video files', 'FORBIDDEN');
+    const asset = await resolveAsset(b.cloudinaryPublicId);
     oldPublicId = video.cloudinaryPublicId;
     video.set({ cloudinaryPublicId: b.cloudinaryPublicId, ...asset });
   }
   for (const k of ['title', 'description', 'difficulty', 'topics', 'chapters', 'published']) {
     if (b[k] !== undefined) video[k] = b[k];
   }
-  await video.save();
-  if (oldPublicId) await cloud.destroyVideo(oldPublicId);
-  res.json({ success: true, video });
+  try {
+    await mongoose.connection.transaction(async (session) => {
+      await video.save({ session });
+      if (!previousQuestion.equals(video.questionId)) {
+        await Question.updateOne({ _id: previousQuestion, videoSolution: video._id }, { $unset: { videoSolution: 1 } });
+        const linked = await Question.updateOne({ _id: video.questionId }, { videoSolution: video._id });
+        if (!linked.matchedCount) throw new AppError(409, 'The selected question was deleted', 'CONFLICT');
+      }
+    });
+  } catch (error) {
+    if (error.name === 'VersionError' || error.name === 'DocumentNotFoundError') {
+      throw new AppError(409, 'This video changed. Reload and try again.', 'CONFLICT');
+    }
+    throw error;
+  }
+  const cloudinaryCleanupFailed = oldPublicId ? !(await cloud.destroyVideo(oldPublicId)) : false;
+  res.json({ success: true, video, cloudinaryCleanupFailed });
 });
 
 exports.setPublished = asyncHandler(async (req, res) => {
-  const video = await VideoSolution.findByIdAndUpdate(req.params.id, { published: !!req.body.published }, { new: true });
+  const video = await VideoSolution.findByIdAndUpdate(req.params.id, {
+    $set: { published: req.body.published }, $inc: { __v: 1 },
+  }, { new: true });
   if (!video) throw new AppError(404, 'Video not found', 'NOT_FOUND');
   res.json({ success: true, video });
 });
@@ -148,8 +165,11 @@ exports.setPublished = asyncHandler(async (req, res) => {
 exports.remove = asyncHandler(async (req, res) => {
   const video = await VideoSolution.findById(req.params.id);
   if (!video) throw new AppError(404, 'Video not found', 'NOT_FOUND');
-  await Question.updateOne({ _id: video.questionId }, { $unset: { videoSolution: 1 } });
-  await cloud.destroyVideo(video.cloudinaryPublicId);
-  await video.deleteOne();
-  res.json({ success: true });
+  await mongoose.connection.transaction(async () => {
+    const removed = await VideoSolution.deleteOne({ _id: video._id, __v: video.__v });
+    if (!removed.deletedCount) throw new AppError(409, 'This video changed. Reload and try again.', 'CONFLICT');
+    await Question.updateOne({ _id: video.questionId, videoSolution: video._id }, { $unset: { videoSolution: 1 } });
+  });
+  const cloudinaryCleanupFailed = !(await cloud.destroyVideo(video.cloudinaryPublicId));
+  res.json({ success: true, cloudinaryCleanupFailed });
 });

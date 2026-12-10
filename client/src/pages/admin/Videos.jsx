@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Eye, EyeOff, Film, Pencil, Plus, Trash2, U
 import { useFetch } from '../../hooks/useFetch';
 import { adminApi, uploadToCloudinary } from '../../services';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
 import { ConfirmModal, DifficultyBadge, ErrorState, Field, Modal, PageHeader, Pagination, Skeleton, Spinner } from '../../components/common/ui';
 import { DataTable, QuestionPicker, StatusPill } from '../../components/admin/shared';
 import VideoPlayer from '../../components/videos/VideoPlayer';
@@ -10,7 +11,7 @@ import { DIFFICULTIES, TOPICS, formatBytes, formatDuration, parseTimestamp } fro
 
 import Button from '../../components/common/Button';
 /** Upload + metadata editor. Handles create, edit and replace-video flows. */
-function VideoForm({ initial, cfg, onClose, onSaved }) {
+function VideoForm({ initial, cfg, canUpload, onClose, onSaved }) {
   const toast = useToast();
   const fileRef = useRef(null);
   const abortRef = useRef(null);
@@ -28,9 +29,10 @@ function VideoForm({ initial, cfg, onClose, onSaved }) {
   const allowed = cfg.allowedFormats;
   const pick = (e) => {
     const picked = e.target.files?.[0]; if (!picked) return;
+    e.target.value = '';
     const ext = picked.name.split('.').pop().toLowerCase();
     if (!allowed.includes(ext)) { setUpload({ state: 'error', pct: 0, error: `Unsupported format .${ext}. Allowed: ${allowed.join(', ')}` }); setFile(null); return; }
-    if (picked.size > cfg.maxBytes) { setUpload({ state: 'error', pct: 0, error: `File is ${formatBytes(picked.size)}; the limit is ${cfg.maxMB} MB.` }); setFile(null); return; }
+    if (!picked.size || picked.size > cfg.maxBytes) { setUpload({ state: 'error', pct: 0, error: `Choose a non-empty MP4 up to ${cfg.maxMB} MB.` }); setFile(null); return; }
     setFile(picked); setUpload({ state: 'ready', pct: 0, error: '', asset: null });
   };
 
@@ -57,23 +59,25 @@ function VideoForm({ initial, cfg, onClose, onSaved }) {
       chapters.push({ title: c.title.trim(), startSeconds: t });
     }
     const body = { title: f.title.trim(), description: f.description, difficulty: f.difficulty || undefined, topics: f.topics, chapters, published: f.published, questionId: question.id };
-    if (upload.asset) Object.assign(body, { cloudinaryPublicId: upload.asset.public_id, secureUrl: upload.asset.secure_url, duration: upload.asset.duration, bytes: upload.asset.bytes, format: upload.asset.format });
+    if (upload.asset) body.cloudinaryPublicId = upload.asset.public_id;
     setBusy(true);
     try {
-      if (initial) await adminApi.updateVideo(initial._id, body); else await adminApi.createVideo(body);
-      toast.success(initial ? 'Video updated' : 'Video saved'); onSaved();
+      const result = initial ? await adminApi.updateVideo(initial._id, body) : await adminApi.createVideo(body);
+      if (result.cloudinaryCleanupFailed) toast.error('Video updated. The previous file could not be removed from Cloudinary.');
+      else toast.success(initial ? 'Video updated' : 'Video saved');
+      onSaved();
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
 
   const setChapter = (i, k, v) => setF({ ...f, chapters: f.chapters.map((c, j) => (j === i ? { ...c, [k]: v } : c)) });
   const toggleTopic = (t) => setF({ ...f, topics: f.topics.includes(t) ? f.topics.filter((x) => x !== t) : [...f.topics, t] });
-  const close = () => { abortRef.current?.abort(); onClose(); };
+  const close = () => { if (!busy) { abortRef.current?.abort(); onClose(); } };
 
   return (
     <Modal open onClose={close} wide title={initial ? 'Edit video solution' : 'Upload video solution'}
-      footer={<><Button variant="ghost" onClick={close}>Cancel</Button><Button variant="primary" onClick={save} disabled={busy || upload.state === 'uploading'}>{busy && <Spinner />}Save video</Button></>}>
+      footer={<><Button variant="ghost" onClick={close} disabled={busy}>Cancel</Button><Button variant="primary" onClick={save} disabled={busy || upload.state === 'uploading' || upload.state === 'ready'}>{busy && <Spinner />}Save video</Button></>}>
       <div className="space-y-5">
-        <div>
+        {canUpload && <div>
           <span className="label">{initial ? 'Replace video file (optional)' : 'Video file'}</span>
           <div className="rounded-xl border border-dashed border-ink-500 bg-ink-900/60 p-4">
             <input ref={fileRef} type="file" hidden accept={allowed.map((x) => `.${x}`).join(',')} onChange={pick} />
@@ -92,7 +96,7 @@ function VideoForm({ initial, cfg, onClose, onSaved }) {
               </div>)}
             {upload.error && <p className="mt-2 flex items-start gap-2 text-sm text-rose-300" role="alert"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{upload.error}</p>}
           </div>
-        </div>
+        </div>}
         <Field label="Question"><QuestionPicker value={question} onChange={setQuestion} /></Field>
         <Field label="Title"><input className="input" value={f.title} maxLength={200} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
         <Field label="Description"><textarea className="input min-h-[90px]" maxLength={4000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
@@ -119,6 +123,7 @@ function VideoForm({ initial, cfg, onClose, onSaved }) {
 
 export default function Videos() {
   const toast = useToast();
+  const { isAdmin } = useAuth();
   const [page, setPage] = useState(1);
   const cfg = useFetch(() => adminApi.videoConfig(), []);
   const { data, loading, error, reload } = useFetch(() => adminApi.videos({ page, limit: 10 }), [page]);
@@ -129,7 +134,20 @@ export default function Videos() {
   const c = cfg.data?.config;
 
   const toggle = async (v) => { try { await adminApi.publishVideo(v._id, !v.published); toast.success(v.published ? 'Video unpublished' : 'Video published'); reload(); } catch (err) { toast.error(err.message); } };
-  const del = async () => { setBusy(true); try { await adminApi.deleteVideo(deleting._id); toast.success('Video deleted'); setDeleting(null); reload(); } catch (err) { toast.error(err.message); setDeleting(null); } finally { setBusy(false); } };
+  const del = async () => {
+    setBusy(true);
+    try {
+      const result = await adminApi.deleteVideo(deleting._id);
+      if (result.cloudinaryCleanupFailed) toast.error('Video removed from CodeSprint. The file could not be removed from Cloudinary.');
+      else toast.success('Video deleted');
+      setDeleting(null);
+      reload();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const cols = [
     { key: 'title', label: 'Video', render: (v) => (<div className="flex items-center gap-3"><div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-ink-600">{v.thumbnailUrl && <img src={v.thumbnailUrl} alt="" className="h-full w-full object-cover" />}</div>
@@ -141,18 +159,18 @@ export default function Videos() {
       <button className="rounded-lg p-2 text-slate-400 hover:bg-ink-600 hover:text-white" onClick={() => setPreview(v)} aria-label="Preview"><Film size={16} /></button>
       <button className="rounded-lg p-2 text-slate-400 hover:bg-ink-600 hover:text-white" onClick={() => toggle(v)} aria-label={v.published ? 'Unpublish' : 'Publish'}>{v.published ? <EyeOff size={16} /> : <Eye size={16} className="text-emerald-300" />}</button>
       <button className="rounded-lg p-2 text-slate-400 hover:bg-ink-600 hover:text-white" onClick={() => setEditing(v)} aria-label="Edit"><Pencil size={16} /></button>
-      <button className="rounded-lg p-2 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300" onClick={() => setDeleting(v)} aria-label="Delete"><Trash2 size={16} /></button></div>) },
+      {isAdmin && <button className="rounded-lg p-2 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300" onClick={() => setDeleting(v)} aria-label="Delete"><Trash2 size={16} /></button>}</div>) },
   ];
 
   return (
     <div className="page">
       <PageHeader title="Video solutions" subtitle="Upload recorded explanations. Files go straight to Cloudinary using a signature issued by our server."
-        actions={<Button variant="primary" disabled={!c} onClick={() => setEditing({})}><Plus size={16} />Upload video</Button>} />
+        actions={isAdmin && <Button variant="primary" disabled={!c?.cloudinaryConfigured} onClick={() => setEditing({})}><Plus size={16} />Upload video</Button>} />
       {c && !c.cloudinaryConfigured && (
         <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200"><AlertTriangle size={18} className="mt-0.5 shrink-0" />
           <div><b>Cloudinary isn’t configured.</b> Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in the server environment to enable uploads.</div></div>)}
       {error ? <ErrorState error={error} onRetry={reload} /> : loading && !data ? <Skeleton className="h-64" /> : (<><DataTable columns={cols} rows={data.items} rowKey={(v) => v._id} empty="No videos uploaded yet." /><Pagination pagination={data.pagination} onPage={setPage} /></>)}
-      {editing && c && <VideoForm initial={editing._id ? editing : null} cfg={c} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+      {editing && c && <VideoForm initial={editing._id ? editing : null} cfg={c} canUpload={isAdmin && c.cloudinaryConfigured} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
       <Modal open={!!preview} onClose={() => setPreview(null)} wide title={preview?.title}>{preview && <VideoPlayer src={preview.secureUrl} poster={preview.thumbnailUrl} chapters={preview.chapters} />}</Modal>
       <ConfirmModal open={!!deleting} danger busy={busy} onClose={() => setDeleting(null)} onConfirm={del} title="Delete video?" confirmLabel="Delete" message="The video will be removed from Cloudinary and from the student library. This can’t be undone." />
     </div>

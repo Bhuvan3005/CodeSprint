@@ -21,7 +21,7 @@ const schema = new mongoose.Schema({
   chapters: [chapterSchema],
   uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   published: { type: Boolean, default: false, index: true },
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
 
 schema.index({ published: 1, createdAt: -1 });
 schema.index({ title: 'text' });

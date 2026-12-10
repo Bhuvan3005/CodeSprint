@@ -16,8 +16,6 @@ const schema = z.object({
   CLOUDINARY_API_KEY: z.string().optional().default(''),
   CLOUDINARY_API_SECRET: z.string().optional().default(''),
   CLOUDINARY_FOLDER: z.string().default('codesprint/solutions'),
-  VIDEO_MAX_SIZE_MB: z.coerce.number().default(500),
-  VIDEO_ALLOWED_FORMATS: z.string().default('mp4,mov,webm,mkv'),
   ADMIN_EMAIL: z.string().optional().default(''),
   ADMIN_PASSWORD: z.string().optional().default(''),
   SMTP_HOST: z.string().optional().default(''),
@@ -35,6 +33,7 @@ if (!parsed.success) {
 }
 const e = parsed.data;
 const clientOrigins = e.CLIENT_URL.split(',').map((s) => s.trim());
+const videoMaxMB = 50;
 
 module.exports = {
   ...e,
@@ -42,7 +41,8 @@ module.exports = {
   isTest: e.NODE_ENV === 'test',
   crossSiteCookies: e.CROSS_SITE_COOKIES === 'true',
   clientOrigins,
-  videoAllowedFormats: e.VIDEO_ALLOWED_FORMATS.split(',').map((s) => s.trim().toLowerCase()),
-  videoMaxBytes: e.VIDEO_MAX_SIZE_MB * 1024 * 1024,
+  videoAllowedFormats: ['mp4'],
+  VIDEO_MAX_SIZE_MB: videoMaxMB,
+  videoMaxBytes: videoMaxMB * 1024 * 1024,
   cloudinaryConfigured: !!(e.CLOUDINARY_CLOUD_NAME && e.CLOUDINARY_API_KEY && e.CLOUDINARY_API_SECRET),
 };

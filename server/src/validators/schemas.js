@@ -82,11 +82,6 @@ const videoBody = z.object({
   difficulty: z.enum(DIFFICULTIES).optional(),
   topics: z.array(z.enum(TOPICS)).max(8).optional(),
   cloudinaryPublicId: z.string().trim().min(3).max(300),
-  secureUrl: z.string().url().max(600).optional(),
-  duration: z.coerce.number().min(0).optional(),
-  thumbnailUrl: z.string().url().max(600).optional(),
-  bytes: z.coerce.number().optional(),
-  format: z.string().max(10).optional(),
   chapters: z.array(chapter).max(60).optional(),
   published: z.boolean().optional(),
 }).strict();

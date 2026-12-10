@@ -1,11 +1,17 @@
 require('dotenv').config({ quiet: true });
-const ATLAS_URI = process.env.MONGODB_URI;
+const mongoUri = process.env.MONGODB_URI;
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'test-secret-test-secret-123456';
 process.env.CLIENT_URL = 'http://localhost:5173';
 process.env.GOOGLE_CLIENT_ID = 'test-google-client';
 process.env.GOOGLE_CLIENT_SECRET = 'test-google-secret';
-process.env.MONGODB_URI = 'mongodb://placeholder'; // app config only; tests connect explicitly below
+process.env.ADMIN_EMAIL = '';
+process.env.ADMIN_PASSWORD = '';
+process.env.SMTP_HOST = '';
+process.env.CLOUDINARY_CLOUD_NAME = 'test';
+process.env.CLOUDINARY_API_KEY = 'test-key';
+process.env.CLOUDINARY_API_SECRET = 'test-cloudinary-signing-secret';
+process.env.CLOUDINARY_FOLDER = 'codesprint/solutions';
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,21 +36,24 @@ function agent() {
 }
 
 before(async () => {
-  // Dedicated throwaway database on the Atlas cluster: dropped before and after the run.
-  const u = new URL(ATLAS_URI.replace('mongodb+srv://', 'https://'));
-  const uri = ATLAS_URI.replace(/\/[^/?]*(\?|$)/, '/codesprint_test$1');
-  assert.ok(u.host && uri.includes('/codesprint_test'));
-  await mongoose.connect(uri);
+  // Use the configured replica set with a dedicated test database.
+  assert.ok(mongoUri, 'Set MONGODB_URI to a test replica set');
+  const uri = mongoUri.replace(/^(mongodb(?:\+srv)?:\/\/[^/?]+)(?:\/[^?]*)?/, '$1/codesprint_test');
+  process.env.MONGODB_URI = uri;
+  await require('../src/config/db').connectDB();
+  assert.equal(mongoose.connection.name, 'codesprint_test');
   await mongoose.connection.dropDatabase();
   M = require('../src/models');
   dates = require('../src/utils/dates');
   const { bootstrap } = require('../src/utils/bootstrap');
   await bootstrap();
   require('../src/services/verification').leetcodePublic.setFetcher(lcFetcher);
-  app = require('../src/app').createApp();
+  app = require('../../api');
 });
 after(async () => {
-  await mongoose.connection.dropDatabase();
+  if (mongoose.connection.readyState === 1 && mongoose.connection.name === 'codesprint_test') {
+    await mongoose.connection.dropDatabase();
+  }
   await mongoose.disconnect();
 });
 
@@ -237,24 +246,91 @@ test('streak maths: consecutive days extend, gaps reset, 7-day milestone pays on
   assert.equal(done.body.totalPoints, 10 + 15 + 5 + 25);
 });
 
-test('video library: signed upload requires staff, unpublished hidden from students', async () => {
+test('video library: admin-only signing, verified MP4s, replacement and deletion', async (t) => {
+  const { v2: cloudinary } = require('cloudinary');
+  const { createHash } = require('node:crypto');
+  const assets = new Map();
+  const destroyed = [];
+  t.mock.method(cloudinary.api, 'resource', async (publicId, options) => {
+    assert.deepEqual(options, { resource_type: 'video', type: 'upload', media_metadata: true, timeout: 12_000 });
+    if (!assets.has(publicId)) throw { http_code: 404 };
+    return assets.get(publicId);
+  });
+  t.mock.method(cloudinary.uploader, 'destroy', async (publicId, options) => {
+    assert.deepEqual(options, { resource_type: 'video', invalidate: true, timeout: 12_000 });
+    destroyed.push(publicId);
+    assets.delete(publicId);
+    return { result: 'ok' };
+  });
+  const maxBytes = 50 * 1024 * 1024;
+  const issue = async () => {
+    const response = await admin.post('/api/admin/videos/signature').send({});
+    assert.equal(response.status, 200);
+    assert.equal(response.headers['cache-control'], 'no-store');
+    const { upload } = response.body;
+    assert.deepEqual(Object.keys(upload).sort(), ['apiKey', 'maxBytes', 'params', 'signature', 'uploadUrl'].sort());
+    assert.equal(upload.apiKey, 'test-key');
+    assert.equal(upload.maxBytes, maxBytes);
+    assert.equal(upload.uploadUrl, 'https://api.cloudinary.com/v1_1/test/video/upload');
+    const { params } = upload;
+    assert.match(params.public_id, /^codesprint\/solutions\/[a-f0-9-]{36}$/);
+    assert.equal(params.allowed_formats, 'mp4');
+    assert.equal(params.overwrite, 'false');
+    assert.equal(params.type, 'upload');
+    const signed = Object.keys(params).sort().map((key) => `${key}=${params[key]}`).join('&');
+    const expected = createHash('sha1').update(signed + process.env.CLOUDINARY_API_SECRET).digest('hex');
+    assert.equal(upload.signature, expected);
+    return params.public_id;
+  };
+  const asset = (publicId, extra = {}) => ({
+    public_id: publicId, resource_type: 'video', format: 'mp4', bytes: maxBytes,
+    width: 640, height: 360, duration: 321.5,
+    secure_url: `https://res.cloudinary.com/test/video/upload/${publicId}.mp4`,
+    ...extra,
+  });
   assert.equal((await agent().post('/api/admin/videos/signature')).status, 401);
   const st = agent();
   await st.post('/api/auth/login').send({ email: 's1@test.dev', password: 'Passw0rd!x' });
   assert.equal((await st.post('/api/admin/videos/signature')).status, 403);
-  const sig = await admin.post('/api/admin/videos/signature');
-  assert.equal(sig.status, 503); // no Cloudinary credentials in test env, never leaks a secret
-  assert.ok(!JSON.stringify(sig.body).includes('secret'));
+  assert.equal((await editor.post('/api/admin/videos/signature')).status, 403);
+  assert.equal((await admin.post('/api/admin/videos/signature').send({ overwrite: true })).status, 400);
+  const publicId = await issue();
+  const replacementId = await issue();
+  assert.notEqual(publicId, replacementId);
 
   const body = {
     title: 'Two Sum walkthrough', description: 'Hash map approach', questionId: qs[0].id,
-    cloudinaryPublicId: 'codesprint/solutions/two-sum-abc', duration: 321,
+    cloudinaryPublicId: publicId,
     chapters: [{ title: 'Intro', startSeconds: 0 }, { title: 'Code', startSeconds: 120 }],
   };
-  const created = await editor.post('/api/admin/videos').send(body);
+  assert.equal((await editor.post('/api/admin/videos').send(body)).status, 403);
+  assert.equal((await admin.post('/api/admin/videos').send({ ...body, secureUrl: 'https://example.com/fake.mp4' })).status, 400);
+  assert.equal((await admin.post('/api/admin/videos').send(body)).status, 422);
+  assets.set(publicId, asset(publicId, { bytes: maxBytes + 1 }));
+  assert.equal((await admin.post('/api/admin/videos').send(body)).status, 422);
+  assert.deepEqual(destroyed, [publicId]);
+  assets.set(publicId, asset(publicId, { format: 'mov' }));
+  assert.equal((await admin.post('/api/admin/videos').send(body)).status, 422);
+  assets.set(publicId, asset(publicId));
+  const created = await admin.post('/api/admin/videos').send(body);
   assert.equal(created.status, 201, JSON.stringify(created.body));
   const id = created.body.video._id;
   assert.equal(created.body.video.published, false);
+  assert.equal(created.body.video.secureUrl, asset(publicId).secure_url);
+  assert.equal(created.body.video.cloudinaryPublicId, publicId);
+  assert.equal(created.body.video.bytes, maxBytes);
+  const roadmap = await admin.post('/api/admin/roadmaps').send({
+    title: 'Video solution test roadmap', published: true,
+    sections: [{ title: 'Foundations', topics: [{ title: 'Arrays', questions: [qs[0].id] }] }],
+  });
+  assert.equal(roadmap.status, 201);
+  const roadmapPath = `/api/roadmaps/${roadmap.body.roadmap._id}`;
+  const fetchRoadmapQuestion = async () => {
+    const response = await st.get(roadmapPath);
+    assert.equal(response.status, 200);
+    return response.body.roadmap.sections[0].topics[0].questions[0];
+  };
+  assert.equal((await fetchRoadmapQuestion()).hasVideo, false);
   assert.equal((await admin.post('/api/admin/videos').send({ ...body, cloudinaryPublicId: 'codesprint/solutions/other' })).status, 409);
   assert.equal((await admin.post('/api/admin/videos').send({ ...body, questionId: new mongoose.Types.ObjectId().toString(), cloudinaryPublicId: 'codesprint/solutions/z' })).status, 400);
 
@@ -263,21 +339,36 @@ test('video library: signed upload requires staff, unpublished hidden from stude
   assert.equal((await st.get('/api/videos/two-sum')).status, 404);
 
   assert.equal((await admin.patch(`/api/admin/videos/${id}/publish`).send({ published: true })).status, 200);
+  const publishedQuestion = await fetchRoadmapQuestion();
+  assert.equal(publishedQuestion.hasVideo, true);
+  assert.equal(publishedQuestion.secureUrl, undefined);
   const list = await st.get('/api/videos?search=two&difficulty=Easy&topic=Hashing');
   assert.equal(list.body.items.length, 1);
   const bySlug = await st.get('/api/videos/two-sum');
   assert.equal(bySlug.status, 200);
   assert.equal(bySlug.body.video.chapters.length, 2);
   assert.equal(bySlug.body.video.question.leetcodeUrl, 'https://leetcode.com/problems/two-sum/');
-  const t = await st.get('/api/challenges/today');
-  assert.equal(t.body.challenge.questions[0].hasVideo, true);
+  const today = await st.get('/api/challenges/today');
+  assert.equal(today.body.challenge.questions[0].hasVideo, true);
 
-  const upd = await admin.put(`/api/admin/videos/${id}`).send({ title: 'Two Sum (updated)', cloudinaryPublicId: 'codesprint/solutions/two-sum-v2' });
+  assert.equal((await editor.put(`/api/admin/videos/${id}`).send({ cloudinaryPublicId: replacementId })).status, 403);
+  assert.equal((await admin.put(`/api/admin/videos/${id}`).send({ cloudinaryPublicId: replacementId })).status, 422);
+  assert.equal((await M.VideoSolution.findById(id)).cloudinaryPublicId, publicId);
+  assets.set(replacementId, asset(replacementId));
+  const upd = await admin.put(`/api/admin/videos/${id}`).send({ title: 'Two Sum (updated)', cloudinaryPublicId: replacementId });
   assert.equal(upd.body.video.title, 'Two Sum (updated)');
+  assert.equal(upd.body.video.secureUrl, asset(replacementId).secure_url);
+  assert.equal(upd.body.cloudinaryCleanupFailed, false);
+  assert.equal(destroyed.at(-1), publicId);
   await admin.patch(`/api/admin/videos/${id}/publish`).send({ published: false });
   assert.equal((await st.get('/api/videos/two-sum')).status, 404);
-  assert.equal((await admin.delete(`/api/admin/videos/${id}`)).status, 200);
+  const deleted = await admin.delete(`/api/admin/videos/${id}`);
+  assert.equal(deleted.status, 200);
+  assert.equal(deleted.body.cloudinaryCleanupFailed, false);
+  assert.equal(destroyed.at(-1), replacementId);
   assert.equal((await M.Question.findById(qs[0].id)).videoSolution, undefined);
+  assert.equal((await fetchRoadmapQuestion()).hasVideo, false);
+  assert.equal((await admin.delete(`/api/admin/roadmaps/${roadmap.body.roadmap._id}`)).status, 200);
 });
 
 test('roadmaps: admin CRUD, publish gating, student progress', async () => {

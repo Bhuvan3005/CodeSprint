@@ -39,6 +39,12 @@ export const videoApi = {
   get: (id) => api.get(`/videos/${id}`),
 };
 
+export const roadmapApi = {
+  list: () => api.get('/roadmaps'),
+  get: (id) => api.get(`/roadmaps/${id}`),
+  setProgress: (id, questionId, done) => api.put(`/roadmaps/${id}/progress`, { questionId, done }),
+};
+
 export const adminApi = {
   overview: () => api.get('/admin/overview'),
   analytics: (days) => api.get(`/admin/analytics${qs({ days })}`),
@@ -79,10 +85,8 @@ export function uploadToCloudinary(file, sig, { onProgress, signal } = {}) {
   const form = new FormData();
   form.append('file', file);
   form.append('api_key', sig.apiKey);
-  form.append('timestamp', sig.timestamp);
   form.append('signature', sig.signature);
-  form.append('folder', sig.folder);
-  form.append('allowed_formats', sig.allowedFormats);
+  for (const [name, value] of Object.entries(sig.params)) form.append(name, value);
   return axios.post(sig.uploadUrl, form, {
     signal,
     timeout: 0,

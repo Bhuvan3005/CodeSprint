@@ -50,7 +50,7 @@ exports.get = asyncHandler(async (req, res) => {
   const r = await Roadmap.findOne({ _id: req.params.id, published: true })
     .populate({ path: 'sections.topics.questions', populate: { path: 'videoSolution', select: 'published' } }).lean();
   if (!r) throw new AppError(404, 'Roadmap not found', 'NOT_FOUND');
-  const done = await doneSet(req.user._id, { ...r, sections: r.sections.map((s) => ({ ...s, topics: s.topics.map((t) => ({ ...t, questions: t.questions.map((q) => q._id) })) })) });
+  const done = await doneSet(req.user._id, { ...r, sections: r.sections.map((s) => ({ ...s, topics: s.topics.map((t) => ({ ...t, questions: t.questions.filter(Boolean).map((q) => q._id) })) })) });
   res.json({
     success: true,
     roadmap: {
