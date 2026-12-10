@@ -24,7 +24,18 @@ const router = express.Router();
 const q = (schema) => validate({ query: schema });
 const b = (schema) => validate({ body: schema });
 
-router.get('/health', (_req, res) => res.json({ success: true, status: 'ok', time: new Date().toISOString() }));
+router.get('/health', (req, res) => {
+  const health = { success: true, status: 'ok', time: new Date().toISOString() };
+  if (req.decemberImport !== undefined) {
+    const result = req.decemberImport;
+    health.decemberChallenges = result ? {
+      status: result.blockedDates.length || result.draftSlugs.length ? 'partial' : 'complete',
+      blockedDates: result.blockedDates,
+      unpublishedEditorials: result.draftSlugs.length,
+    } : { status: 'failed' };
+  }
+  res.set('Cache-Control', 'no-store').json(health);
+});
 
 router.get('/cron/solve-sync', asyncHandler(async (req, res) => {
   const secret = process.env.CRON_SECRET;
