@@ -10,7 +10,7 @@ const links = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/daily-challenges', label: 'Challenges', icon: CalendarCheck },
   { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
-  { to: '/roadmaps', label: 'Roadmaps', icon: Map },
+  { to: '/roadmaps', label: 'Roadmap', icon: Map },
   { to: '/videos', label: 'Videos', icon: PlayCircle },
   { to: '/profile', label: 'Profile', icon: User },
 ];

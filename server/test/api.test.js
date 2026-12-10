@@ -159,7 +159,7 @@ test('challenge validation: exactly two, unique, no duplicate date, no past date
   const list = await admin.get('/api/admin/challenges');
   assert.deepEqual(list.body.items.map((c) => c.status).sort(), ['live', 'scheduled']);
   assert.equal(list.body.items.find((c) => c.date === today).bonus.id, qs[2].id);
-  assert.equal(list.body.items.find((c) => c.date === tomorrow).bonus.editorialUrl, qs[1].editorialUrl);
+  assert.equal(list.body.items.find((c) => c.date === tomorrow).bonus.leetcodeUrl, qs[1].leetcodeUrl);
   const prev = await admin.get(`/api/admin/challenges/${todayChallenge._id}/preview`);
   assert.equal(prev.body.challenge.questions.length, 2);
   // Question in use cannot be deleted
@@ -172,7 +172,7 @@ test('student sees today only, scheduled challenges are hidden', async () => {
   const t = await a.get('/api/challenges/today');
   assert.equal(t.body.challenge.questions.length, 2);
   assert.equal(t.body.challenge.bonus, null);
-  assert.equal(t.body.challenge.questions[0].editorialUrl, "https://leetcode.com/problems/two-sum/editorial/");
+  assert.equal(t.body.challenge.questions[0].leetcodeUrl, 'https://leetcode.com/problems/two-sum/');
   assert.equal(t.body.challenge.questions[0].completed, false);
   assert.equal((await a.get(`/api/challenges/${dates.addDays(dates.todayKey(), 1)}`)).status, 404);
   assert.equal((await a.get(`/api/challenges/${dates.todayKey()}`)).status, 200);
@@ -394,6 +394,31 @@ test('roadmaps: admin CRUD, publish gating, student progress', async () => {
   const detail = await st.get(`/api/roadmaps/${id}`);
   assert.equal(detail.body.roadmap.sections[0].topics[0].questions[0].completed, true);
   assert.equal((await admin.post('/api/admin/roadmaps').send({ title: 'Bad', sections: [{ title: 'S', topics: [{ title: 'T', questions: [new mongoose.Types.ObjectId().toString()] }] }] })).status, 400);
+});
+
+test('sidebar roadmap appends released challenge days in upload order', async () => {
+  const student = agent();
+  await student.post('/api/auth/login').send({ email: 's1@test.dev', password: 'Passw0rd!x' });
+  const first = await student.get('/api/challenges/roadmap?limit=1');
+  assert.equal(first.status, 200);
+  assert.equal(first.body.pagination.total, 1);
+  assert.equal(first.body.items[0].day, 1);
+  assert.deepEqual(first.body.items[0].questions.map((question) => question.id), [qs[0].id, qs[1].id]);
+  assert.equal(first.body.items[0].questions[0].completed, true);
+
+  const secondDay = await M.DailyChallenge.create({
+    date: dates.addDays(dates.todayKey(), -10), questions: [qs[3].id, qs[2].id], published: false,
+  });
+  try {
+    assert.equal((await student.get('/api/challenges/roadmap')).body.pagination.total, 1);
+    assert.equal((await admin.put(`/api/admin/challenges/${secondDay.id}`).send({ published: true })).status, 200);
+    const second = await student.get('/api/challenges/roadmap?page=2&limit=1');
+    assert.equal(second.body.pagination.total, 2);
+    assert.equal(second.body.items[0].day, 2);
+    assert.deepEqual(second.body.items[0].questions.map((question) => question.id), [qs[3].id, qs[2].id]);
+  } finally {
+    await M.DailyChallenge.deleteOne({ _id: secondDay._id });
+  }
 });
 
 test('leaderboards: global order, weekly, private college, search, pagination, no client writes', async () => {
@@ -638,8 +663,8 @@ test('scheduled verification finds missed solves and credits Today’s Challenge
     await M.DailyChallenge.create({ date: pastDate, questions: [qs[0].id, qs[1].id], bonusQuestion: qs[3].id });
     const history = await student.get('/api/challenges/history');
     const past = history.body.items.find((day) => day.date === pastDate);
-    assert.equal(past.questions[0].editorialUrl, qs[0].editorialUrl);
-    assert.equal(past.bonus.editorialUrl, qs[3].editorialUrl);
+    assert.equal(past.questions[0].leetcodeUrl, qs[0].leetcodeUrl);
+    assert.equal(past.bonus.leetcodeUrl, qs[3].leetcodeUrl);
     assert.equal(past.bonus.completed, false);
   } finally {
     if (priorSecret === undefined) delete process.env.CRON_SECRET;

@@ -67,6 +67,7 @@ router.get('/questions/:id', authenticate, questions.get);
 // ---------- Challenges ----------
 router.get('/challenges/today', authenticate, challenges.today);
 router.get('/challenges/history', authenticate, q(s.pageQuery), challenges.history);
+router.get('/challenges/roadmap', authenticate, q(s.pageQuery), challenges.roadmap);
 router.get('/challenges/:date', authenticate, challenges.byDate);
 
 // ---------- Completions ----------

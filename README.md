@@ -16,7 +16,7 @@ A full-stack platform where college students across India practise Data Structur
 **Student app** - `/dashboard` `/daily-challenges` `/leaderboard` `/videos` `/profile` (+ public `/profile/:id`, `/videos/:question-slug`)
 - Sign in with Google, complete your profile (college, graduation year, LeetCode username), edit your profile, and log out. College is entered during registration and stored privately.
 - Dashboard: streaks, points, rank, today's two challenges, activity heatmap and achievements.
-- Daily challenges: *Solve* opens LeetCode in a new tab; completion is verified against the student's public LeetCode profile. The Editorials section includes direct problem and editorial links for current and past questions.
+- Daily challenges: *Solve* opens LeetCode in a new tab. Completion is verified against the student's public LeetCode profile, and past challenges include direct problem links.
 - Streak engine + GitHub-style heatmap, monthly activity, longest streak.
 - Leaderboards: Global / Weekly / Monthly / Today’s Challenge, podium for top 3, search, pagination, "your position".
 - Video library: search, difficulty and topic filters, player with clickable chapters, related solutions. Unpublished videos are 404 to students.

@@ -72,19 +72,8 @@ export default function DailyChallenges() {
         </section>
       )}
 
-      <section className="mb-10" aria-labelledby="editorials-heading">
-        <h2 id="editorials-heading" className="mb-3 text-lg font-semibold">Editorials</h2>
-        {c && (
-          <div className="card mb-5 p-4">
-            <h3 className="mb-3 font-semibold">Today’s questions</h3>
-            <ul className="space-y-2">
-              {[...c.questions, ...(c.bonus ? [c.bonus] : [])].map((q) => (
-                <li key={q.id}><a className={linkStyle} href={q.editorialUrl} target="_blank" rel="noopener noreferrer">Editorial for {q.title}</a></li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <h3 className="mb-3 font-semibold">Previous days</h3>
+      <section className="mb-10" aria-labelledby="history-heading">
+        <h2 id="history-heading" className="mb-3 text-lg font-semibold">Previous days</h2>
         {history.error ? <ErrorState error={history.error} onRetry={history.reload} /> : history.loading && !history.data ? <SkeletonCards count={3} /> : past.length === 0
           ? <EmptyState title="No earlier challenges" hint="Past challenges will appear here." />
           : (
@@ -102,7 +91,6 @@ export default function DailyChallenges() {
                         <span className="text-xs text-slate-400">{q.isBonus ? 'Today’s Challenge · ' : ''}{q.difficulty}</span>
                         <div className="mt-2 flex flex-wrap gap-2">
                           <a className={linkStyle} href={q.leetcodeUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${q.title} on LeetCode`}>Open problem</a>
-                          <a className={linkStyle} href={q.editorialUrl} target="_blank" rel="noopener noreferrer" aria-label={`Read editorial for ${q.title}`}>Read editorial</a>
                         </div>
                       </div>
                       {q.completed ? <span className="text-xs font-medium text-emerald-400">Solved</span> : <span className="text-xs text-slate-500">missed</span>}

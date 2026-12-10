@@ -77,7 +77,7 @@ export default function Challenges() {
         <div className="card p-10 text-center text-slate-400">No challenges yet. Add questions to the bank, then schedule your first day.</div>
       ) : (
         <section aria-labelledby="schedule-heading" className="space-y-3">
-          <h2 id="schedule-heading" className="text-lg font-semibold">Schedule and editorials</h2>
+          <h2 id="schedule-heading" className="text-lg font-semibold">Schedule</h2>
           {data.items.map((c) => (
           <div key={c.id} className="card flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
             <div className="lg:w-44"><div className="font-bold text-white">{formatDate(c.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</div>
@@ -87,8 +87,6 @@ export default function Challenges() {
                 <div key={q.id} className="min-w-0 rounded-xl bg-ink-700/40 px-3 py-2">
                   {q.id === c.bonus?.id && <div className="text-xs font-medium text-brand-300">Today’s Challenge</div>}
                   <div className="flex items-center justify-between gap-2"><span className="text-sm text-slate-100">{q.title}</span><DifficultyBadge level={q.difficulty} /></div>
-                  <a href={q.editorialUrl} target="_blank" rel="noopener noreferrer" aria-label={`Read editorial for ${q.title}`}
-                    className="mt-2 inline-flex rounded text-sm text-brand-300 underline underline-offset-2 focus-visible:outline">Read editorial</a>
                 </div>
               ))}
             </div>

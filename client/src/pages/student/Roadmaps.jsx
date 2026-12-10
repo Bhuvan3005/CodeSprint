@@ -1,29 +1,59 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import Button from '../../components/common/Button';
-import { DifficultyBadge, EmptyState, ErrorState, Modal, PageHeader, Skeleton } from '../../components/common/ui';
+import { DifficultyBadge, EmptyState, ErrorState, Modal, PageHeader, Pagination, Skeleton } from '../../components/common/ui';
 import VideoPlayer from '../../components/videos/VideoPlayer';
 import { useToast } from '../../context/ToastContext';
 import { useFetch } from '../../hooks/useFetch';
-import { roadmapApi, videoApi } from '../../services';
+import { challengeApi, roadmapApi, videoApi } from '../../services';
+import { formatDate } from '../../utils/format';
 
 export function Roadmaps() {
-  const { data, loading, error, reload } = useFetch(roadmapApi.list);
+  const [page, setPage] = useState(1);
+  const [question, setQuestion] = useState(null);
+  const { data, loading, error, reload } = useFetch(() => challengeApi.roadmap({ page }), [page]);
+
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) reload(); };
+    window.addEventListener('focus', refresh);
+    const timer = window.setInterval(refresh, 30000);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      window.clearInterval(timer);
+    };
+  }, [reload]);
+
   return (
     <div className="page">
-      <PageHeader title="Roadmaps" />
-      {error ? <ErrorState error={error} onRetry={reload} /> : loading ? <Skeleton className="h-36" /> :
-        data.items.length ? <div className="grid gap-4 sm:grid-cols-2">
-          {data.items.map((roadmap) => (
-            <Link key={roadmap.id} to={roadmap.id} className="card space-y-2 p-5 hover:border-brand-500">
-              <h2 className="text-lg font-semibold">{roadmap.title}</h2>
-              {roadmap.description && <p className="text-sm text-slate-400">{roadmap.description}</p>}
-              <p className="text-sm text-slate-300">{roadmap.completed} of {roadmap.total} completed</p>
-              <progress className="w-full accent-brand-500" max={100} value={roadmap.percent} aria-label="Roadmap progress" />
-            </Link>
+      <PageHeader title="Roadmap" />
+      {error ? <ErrorState error={error} onRetry={reload} /> : loading && !data ? <Skeleton className="h-36" /> : (
+        <div className="space-y-4">
+          {!data.items.length && <EmptyState title="No questions on this page" />}
+          {data.items.map((day) => (
+            <section key={day.id} className="card p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">Day {day.day}</h2>
+                <time dateTime={day.date} className="text-sm text-slate-400">{formatDate(day.date)}</time>
+              </div>
+              <ol className="mt-2 divide-y divide-white/10">
+                {day.questions.map((item) => (
+                  <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
+                    <a href={item.leetcodeUrl} target="_blank" rel="noreferrer" className="inline-flex flex-1 items-center gap-2 hover:underline">
+                      {item.title}<ExternalLink size={14} className="shrink-0 text-slate-400" />
+                    </a>
+                    <DifficultyBadge level={item.difficulty} />
+                    {item.completed && <span className="text-xs font-semibold text-emerald-300">Solved</span>}
+                    {item.hasVideo && <Button variant="ghost" size="sm" onClick={() => setQuestion(item)}>Watch Solution</Button>}
+                  </li>
+                ))}
+              </ol>
+            </section>
           ))}
-        </div> : <EmptyState title="No published roadmaps" />}
+          <Pagination pagination={data.pagination} onPage={setPage} />
+        </div>
+      )}
+      {question && <SolutionModal question={question} onClose={() => setQuestion(null)} />}
     </div>
   );
 }
@@ -59,7 +89,7 @@ function RoadmapContent({ id }) {
   const roadmap = data?.roadmap;
   return (
     <div className="page">
-      <Link className="text-sm text-brand-400 hover:underline" to="/roadmaps">All roadmaps</Link>
+      <Link className="text-sm text-brand-400 hover:underline" to="/roadmaps">Roadmap</Link>
       <PageHeader title={roadmap?.title || 'Roadmap'} subtitle={roadmap?.description} />
       {error ? <ErrorState error={error} onRetry={reload} /> : loading && !roadmap ? <Skeleton className="h-36" /> :
         roadmap.sections.map((section) => (

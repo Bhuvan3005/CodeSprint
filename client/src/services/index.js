@@ -26,6 +26,7 @@ export const userApi = {
 export const challengeApi = {
   today: () => api.get('/challenges/today'),
   history: (p) => api.get(`/challenges/history${qs(p)}`),
+  roadmap: (p) => api.get(`/challenges/roadmap${qs(p)}`),
   byDate: (date) => api.get(`/challenges/${date}`),
   complete: (questionId) => api.post('/completions', { questionId }),
 };
@@ -40,7 +41,6 @@ export const videoApi = {
 };
 
 export const roadmapApi = {
-  list: () => api.get('/roadmaps'),
   get: (id) => api.get(`/roadmaps/${id}`),
   setProgress: (id, questionId, done) => api.put(`/roadmaps/${id}/progress`, { questionId, done }),
 };
