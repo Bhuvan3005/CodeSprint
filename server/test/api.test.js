@@ -320,18 +320,6 @@ test('video library: admin-only signing, verified MP4s, replacement and deletion
   assert.equal(created.body.video.secureUrl, asset(publicId).secure_url);
   assert.equal(created.body.video.cloudinaryPublicId, publicId);
   assert.equal(created.body.video.bytes, maxBytes);
-  const roadmap = await admin.post('/api/admin/roadmaps').send({
-    title: 'Video solution test roadmap', published: true,
-    sections: [{ title: 'Foundations', topics: [{ title: 'Arrays', questions: [qs[0].id] }] }],
-  });
-  assert.equal(roadmap.status, 201);
-  const roadmapPath = `/api/roadmaps/${roadmap.body.roadmap._id}`;
-  const fetchRoadmapQuestion = async () => {
-    const response = await st.get(roadmapPath);
-    assert.equal(response.status, 200);
-    return response.body.roadmap.sections[0].topics[0].questions[0];
-  };
-  assert.equal((await fetchRoadmapQuestion()).hasVideo, false);
   assert.equal((await admin.post('/api/admin/videos').send({ ...body, cloudinaryPublicId: 'codesprint/solutions/other' })).status, 409);
   assert.equal((await admin.post('/api/admin/videos').send({ ...body, questionId: new mongoose.Types.ObjectId().toString(), cloudinaryPublicId: 'codesprint/solutions/z' })).status, 400);
 
@@ -344,9 +332,6 @@ test('video library: admin-only signing, verified MP4s, replacement and deletion
   assert.equal(upcoming.body.editorial, null);
 
   assert.equal((await admin.patch(`/api/admin/videos/${id}/publish`).send({ published: true })).status, 200);
-  const publishedQuestion = await fetchRoadmapQuestion();
-  assert.equal(publishedQuestion.hasVideo, true);
-  assert.equal(publishedQuestion.secureUrl, undefined);
   const videoEditorial = await st.get('/api/editorials/two-sum');
   assert.equal(videoEditorial.status, 200);
   assert.equal(videoEditorial.body.editorial, null);
@@ -357,6 +342,7 @@ test('video library: admin-only signing, verified MP4s, replacement and deletion
   assert.equal(list.body.items.length, 1);
   const bySlug = await st.get('/api/videos/two-sum');
   assert.equal(bySlug.status, 200);
+  assert.equal(bySlug.body.questionReleased, true);
   assert.equal(bySlug.body.video.chapters.length, 2);
   assert.equal(bySlug.body.video.question.leetcodeUrl, 'https://leetcode.com/problems/two-sum/');
   const today = await st.get('/api/challenges/today');
@@ -378,58 +364,6 @@ test('video library: admin-only signing, verified MP4s, replacement and deletion
   assert.equal(deleted.body.cloudinaryCleanupFailed, false);
   assert.equal(destroyed.at(-1), replacementId);
   assert.equal((await M.Question.findById(qs[0].id)).videoSolution, undefined);
-  assert.equal((await fetchRoadmapQuestion()).hasVideo, false);
-  assert.equal((await admin.delete(`/api/admin/roadmaps/${roadmap.body.roadmap._id}`)).status, 200);
-});
-
-test('roadmaps: admin CRUD, publish gating, student progress', async () => {
-  const rm = await admin.post('/api/admin/roadmaps').send({
-    title: 'DSA Beginner Roadmap', description: 'Start here',
-    sections: [{ title: 'Foundations', topics: [{ title: 'Arrays', questions: [qs[0].id, qs[2].id] }, { title: 'Stacks', questions: [qs[3].id] }] }],
-  });
-  assert.equal(rm.status, 201);
-  const id = rm.body.roadmap._id;
-  const st = agent();
-  await st.post('/api/auth/login').send({ email: 's1@test.dev', password: 'Passw0rd!x' });
-  assert.equal((await st.get('/api/roadmaps')).body.items.length, 0);
-  assert.equal((await st.get(`/api/roadmaps/${id}`)).status, 404);
-  await admin.put(`/api/admin/roadmaps/${id}`).send({ published: true });
-  const list = await st.get('/api/roadmaps');
-  assert.equal(list.body.items[0].total, 3);
-  assert.equal(list.body.items[0].completed, 1); // qs[0] was completed via the daily challenge
-  assert.equal((await st.put(`/api/roadmaps/${id}/progress`).send({ questionId: qs[1].id, done: true })).status, 400);
-  await st.put(`/api/roadmaps/${id}/progress`).send({ questionId: qs[3].id, done: true });
-  const p = await st.get(`/api/roadmaps/${id}/progress`);
-  assert.equal(p.body.progress.completed, 2);
-  assert.equal(p.body.progress.percent, 67);
-  const detail = await st.get(`/api/roadmaps/${id}`);
-  assert.equal(detail.body.roadmap.sections[0].topics[0].questions[0].completed, true);
-  assert.equal((await admin.post('/api/admin/roadmaps').send({ title: 'Bad', sections: [{ title: 'S', topics: [{ title: 'T', questions: [new mongoose.Types.ObjectId().toString()] }] }] })).status, 400);
-});
-
-test('sidebar roadmap appends released challenge days in upload order', async () => {
-  const student = agent();
-  await student.post('/api/auth/login').send({ email: 's1@test.dev', password: 'Passw0rd!x' });
-  const first = await student.get('/api/challenges/roadmap?limit=1');
-  assert.equal(first.status, 200);
-  assert.equal(first.body.pagination.total, 1);
-  assert.equal(first.body.items[0].day, 1);
-  assert.deepEqual(first.body.items[0].questions.map((question) => question.id), [qs[0].id, qs[1].id]);
-  assert.equal(first.body.items[0].questions[0].completed, true);
-
-  const secondDay = await M.DailyChallenge.create({
-    date: dates.addDays(dates.todayKey(), -10), questions: [qs[3].id, qs[2].id], published: false,
-  });
-  try {
-    assert.equal((await student.get('/api/challenges/roadmap')).body.pagination.total, 1);
-    assert.equal((await admin.put(`/api/admin/challenges/${secondDay.id}`).send({ published: true })).status, 200);
-    const second = await student.get('/api/challenges/roadmap?page=2&limit=1');
-    assert.equal(second.body.pagination.total, 2);
-    assert.equal(second.body.items[0].day, 2);
-    assert.deepEqual(second.body.items[0].questions.map((question) => question.id), [qs[3].id, qs[2].id]);
-  } finally {
-    await M.DailyChallenge.deleteOne({ _id: secondDay._id });
-  }
 });
 
 test('written editorials can be drafted and published by admins and are grouped with released questions', async () => {
@@ -465,6 +399,27 @@ test('written editorials can be drafted and published by admins and are grouped 
   assert.equal((await student.get('/api/editorials?filter=today')).body.items[0].question.slug, 'two-sum');
   assert.equal((await student.get('/api/editorials?filter=past')).body.items.length, 0);
   assert.equal((await student.get('/api/editorials?filter=videos')).body.items.length, 0);
+  const unreleased = await M.Question.create({
+    title: 'Unreleased question', slug: 'unreleased-question', difficulty: 'Easy',
+    leetcodeUrl: 'https://leetcode.com/problems/unreleased-question/',
+    editorial: { intuition: draft.intuition, approaches: draft.approaches }, editorialPublished: true,
+  });
+  const hiddenDay = await M.DailyChallenge.create({
+    date: dates.addDays(dates.todayKey(), -20), published: false, questions: [unreleased._id],
+  });
+  try {
+    assert.equal((await admin.put(`/api/admin/questions/${qs[2].id}/editorial`).send({ ...draft, published: true })).status, 200);
+    assert.deepEqual((await student.get('/api/editorials')).body.items.map((item) => item.question.slug), ['two-sum']);
+    for (const slug of [qs[2].slug, unreleased.slug]) {
+      assert.equal((await student.get(`/api/editorials/${slug}`)).status, 404);
+    }
+    assert.equal((await student.get('/api/roadmaps')).status, 404);
+    assert.equal((await student.get('/api/challenges/roadmap')).status, 400);
+  } finally {
+    await M.DailyChallenge.deleteOne({ _id: hiddenDay._id });
+    await M.Question.deleteOne({ _id: unreleased._id });
+    await admin.put(`/api/admin/questions/${qs[2].id}/editorial`).send(draft);
+  }
   const dashboard = await student.get('/api/users/me/dashboard');
   assert.equal(dashboard.body.dashboard.todayChallenge.questions[0].hasEditorial, true);
   assert.equal(dashboard.body.dashboard.todayChallenge.questions[0].editorial, undefined);

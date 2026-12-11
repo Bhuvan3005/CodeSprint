@@ -110,25 +110,8 @@ const videoListQuery = z.object({
   search: z.string().trim().max(100).optional(),
   difficulty: z.enum(DIFFICULTIES).optional(),
   topic: z.enum(TOPICS).optional(),
-  roadmap: objectId.optional(),
 });
 
-const roadmapBody = z.object({
-  title: str(2, 140),
-  description: optStr(1000),
-  order: z.coerce.number().int().optional(),
-  published: z.boolean().optional(),
-  sections: z.array(z.object({
-    title: str(1, 120),
-    topics: z.array(z.object({
-      title: str(1, 120),
-      description: optStr(500),
-      questions: z.array(objectId).max(100).default([]),
-    }).strict()).max(50).default([]),
-  }).strict()).max(40).optional(),
-}).strict();
-const roadmapPatch = roadmapBody.partial().strict();
-const roadmapProgressBody = z.object({ questionId: objectId, done: z.boolean() }).strict();
 
 const boardQuery = z.object({
   ...pageQuery,
@@ -164,7 +147,7 @@ const studentListQuery = z.object({
 module.exports = {
   avatarBody, register, login, forgot, reset, updateMe, changePassword, questionBody, questionListQuery,
   challengeBody, challengePatch, completionBody, videoBody, videoPatch, videoListQuery,
-  roadmapBody, roadmapPatch, roadmapProgressBody, boardQuery, statusBody, roleBody, settingsBody,
+  boardQuery, statusBody, roleBody, settingsBody,
   voidBody, resetBody, competitionBody, studentListQuery, pageQuery: z.object(pageQuery),
   dateKey, objectId, editorialBody, editorialQuery,
 };

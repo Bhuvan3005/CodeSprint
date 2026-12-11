@@ -5,8 +5,6 @@ module.exports = {
   Completion: require('./Completion'),
   Streak: require('./Streak'),
   VideoSolution: require('./VideoSolution'),
-  Roadmap: require('./Roadmap'),
-  RoadmapProgress: require('./RoadmapProgress'),
   Badge: require('./Badge'),
   UserBadge: require('./UserBadge'),
   PointsTransaction: require('./PointsTransaction'),

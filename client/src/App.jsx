@@ -13,8 +13,6 @@ const Dashboard = lazy(() => import('./pages/student/Dashboard'));
 const DailyChallenges = lazy(() => import('./pages/student/DailyChallenges'));
 const Leaderboard = lazy(() => import('./pages/student/Leaderboard'));
 const Profile = lazy(() => import('./pages/student/Profile'));
-const Roadmaps = lazy(() => import('./pages/student/Roadmaps').then((m) => ({ default: m.Roadmaps })));
-const RoadmapDetail = lazy(() => import('./pages/student/Roadmaps').then((m) => ({ default: m.RoadmapDetail })));
 const Editorials = lazy(() => import('./pages/student/Editorials').then((m) => ({ default: m.Editorials })));
 const EditorialDetail = lazy(() => import('./pages/student/Editorials').then((m) => ({ default: m.EditorialDetail })));
 const EditorialEditor = lazy(() => import('./pages/admin/EditorialEditor'));
@@ -59,8 +57,6 @@ export default function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/daily-challenges" element={<DailyChallenges />} />
             <Route path="/leaderboard" element={<Leaderboard />} />
-            <Route path="/roadmaps" element={<Roadmaps />} />
-            <Route path="/roadmaps/:id" element={<RoadmapDetail />} />
             <Route path="/editorials" element={<Editorials />} />
             <Route path="/editorials/:slug" element={<EditorialDetail />} />
             <Route path="/videos" element={<VideoLibrary />} />

@@ -1,10 +1,11 @@
 const mongoose = require('mongoose');
-const { VideoSolution, Question, Roadmap } = require('../models');
+const { VideoSolution, Question, DailyChallenge } = require('../models');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const env = require('../config/env');
 const { parsePage, pageMeta, escapeRegex } = require('../utils/pagination');
 const cloud = require('../services/cloudinaryService');
+const { todayKey } = require('../utils/dates');
 
 const publicShape = (v, q) => ({
   id: v._id, title: v.title, description: v.description, difficulty: v.difficulty, topics: v.topics,
@@ -16,14 +17,10 @@ const publicShape = (v, q) => ({
 // ---- Students: published videos only ----
 exports.list = asyncHandler(async (req, res) => {
   const { page, limit, skip } = parsePage(req.query, { defaultLimit: 12 });
-  const { search, difficulty, topic, roadmap } = req.query;
+  const { search, difficulty, topic } = req.query;
   const filter = { published: true };
   if (difficulty) filter.difficulty = difficulty;
   if (topic) filter.topics = topic;
-  if (roadmap) {
-    const r = await Roadmap.findOne({ _id: roadmap, published: true }).lean();
-    filter.questionId = { $in: r ? r.sections.flatMap((s) => s.topics.flatMap((t) => t.questions)) : [] };
-  }
   if (search) {
     const qs = await Question.find({ title: new RegExp(escapeRegex(search), 'i') }).select('_id').lean();
     filter.$or = [{ title: new RegExp(escapeRegex(search), 'i') }, { questionId: { $in: qs.map((q) => q._id) } }];
@@ -51,9 +48,14 @@ exports.get = asyncHandler(async (req, res) => {
     .limit(6).select('title slug difficulty topics').lean();
   const published = await VideoSolution.find({ questionId: { $in: relatedQs.map((r) => r._id) }, published: true }).select('questionId').lean();
   const ok = new Set(published.map((p) => String(p.questionId)));
+  const releasedIds = await DailyChallenge.distinct('questions', {
+    published: true, date: { $lte: todayKey() }, questions: { $in: [q._id, ...relatedQs.map((r) => r._id)] },
+  });
+  const released = new Set(releasedIds.map(String));
   res.json({
-    success: true, video: publicShape(video, q),
-    related: relatedQs.filter((r) => ok.has(String(r._id))).map((r) => ({ id: r._id, title: r.title, slug: r.slug, difficulty: r.difficulty, topics: r.topics })),
+    success: true, video: publicShape(video, q), questionReleased: released.has(String(q._id)),
+    related: relatedQs.filter((r) => ok.has(String(r._id)) && released.has(String(r._id)))
+      .map((r) => ({ id: r._id, title: r.title, slug: r.slug, difficulty: r.difficulty, topics: r.topics })),
   });
 });
 

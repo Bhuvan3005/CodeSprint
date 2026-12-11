@@ -1,5 +1,5 @@
 /**
- * Seeds CONTENT for a fresh install: real LeetCode problem metadata, the four starter roadmaps and
+ * Seeds CONTENT for a fresh install: real LeetCode problem metadata and
  * a schedule of daily challenges. Safe to re-run (idempotent).
  *
  *   npm run seed            -> content only
@@ -11,7 +11,7 @@ const env = require('../config/env');
 const { connectDB } = require('../config/db');
 const { bootstrap } = require('./bootstrap');
 const { addDays, todayKey } = require('./dates');
-const { Question, Roadmap, DailyChallenge, User } = require('../models');
+const { Question, DailyChallenge, User } = require('../models');
 
 const Q = (number, title, slug, difficulty, topics) => ({ number, title, slug, difficulty, topics });
 const QUESTIONS = [
@@ -67,32 +67,6 @@ const QUESTIONS = [
   Q(338, 'Counting Bits', 'counting-bits', 'Easy', ['Bit Manipulation', 'Dynamic Programming']),
 ];
 
-const ROADMAPS = [
-  { title: 'DSA Beginner Roadmap', description: 'Core data structures and the patterns every beginner should master first.', order: 1,
-    sections: [
-      { title: 'Arrays & Hashing', topics: [{ title: 'Hash maps and sets', slugs: ['two-sum', 'contains-duplicate', 'valid-anagram', 'group-anagrams'] }, { title: 'Array fundamentals', slugs: ['product-of-array-except-self', 'maximum-subarray'] }] },
-      { title: 'Pointers & Windows', topics: [{ title: 'Two pointers', slugs: ['valid-palindrome', 'two-sum-ii-input-array-is-sorted', 'container-with-most-water'] }, { title: 'Sliding window', slugs: ['best-time-to-buy-and-sell-stock', 'longest-substring-without-repeating-characters'] }] },
-      { title: 'Linear structures', topics: [{ title: 'Linked lists', slugs: ['reverse-linked-list', 'merge-two-sorted-lists', 'linked-list-cycle'] }, { title: 'Stacks', slugs: ['valid-parentheses', 'min-stack'] }] },
-    ] },
-  { title: 'Placement Preparation Roadmap', description: 'High-frequency questions asked in campus placement rounds.', order: 2,
-    sections: [
-      { title: 'Warm-up', topics: [{ title: 'Easy wins', slugs: ['two-sum', 'valid-parentheses', 'merge-two-sorted-lists', 'best-time-to-buy-and-sell-stock', 'climbing-stairs'] }] },
-      { title: 'Medium essentials', topics: [{ title: 'Must-know mediums', slugs: ['3sum', 'group-anagrams', 'number-of-islands', 'coin-change', 'binary-tree-level-order-traversal', 'product-of-array-except-self'] }] },
-    ] },
-  { title: 'Arrays to Dynamic Programming', description: 'A guided climb from arrays and searching up to dynamic programming.', order: 3,
-    sections: [
-      { title: 'Foundations', topics: [{ title: 'Arrays & searching', slugs: ['maximum-subarray', 'binary-search', 'search-in-rotated-sorted-array', 'find-minimum-in-rotated-sorted-array'] }] },
-      { title: 'Recursion & trees', topics: [{ title: 'Trees', slugs: ['maximum-depth-of-binary-tree', 'invert-binary-tree', 'validate-binary-search-tree'] }, { title: 'Backtracking', slugs: ['subsets', 'permutations', 'combination-sum'] }] },
-      { title: 'Dynamic programming', topics: [{ title: '1D DP', slugs: ['climbing-stairs', 'house-robber', 'coin-change', 'longest-increasing-subsequence'] }, { title: '2D DP', slugs: ['longest-common-subsequence'] }] },
-    ] },
-  { title: 'Interview Preparation Roadmap', description: 'Level up for product-company interviews across graphs, heaps, tries and more.', order: 4,
-    sections: [
-      { title: 'Graphs & traversal', topics: [{ title: 'Graphs', slugs: ['number-of-islands', 'clone-graph', 'course-schedule'] }] },
-      { title: 'Advanced structures', topics: [{ title: 'Heaps', slugs: ['kth-largest-element-in-an-array', 'find-median-from-data-stream', 'top-k-frequent-elements'] }, { title: 'Tries', slugs: ['implement-trie-prefix-tree', 'word-search-ii'] }, { title: 'Bit manipulation', slugs: ['single-number', 'number-of-1-bits', 'counting-bits'] }] },
-      { title: 'Hard problems', topics: [{ title: 'Boss fights', slugs: ['median-of-two-sorted-arrays', 'word-search-ii'] }] },
-    ] },
-];
-
 async function seedContent() {
   const bySlug = {};
   for (const q of QUESTIONS) {
@@ -103,14 +77,6 @@ async function seedContent() {
     );
     bySlug[q.slug] = doc;
   }
-  for (const r of ROADMAPS) {
-    if (await Roadmap.exists({ title: r.title })) continue;
-    await Roadmap.create({
-      title: r.title, description: r.description, order: r.order, published: true,
-      slug: r.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
-      sections: r.sections.map((s) => ({ title: s.title, topics: s.topics.map((t) => ({ title: t.title, questions: t.slugs.map((sl) => bySlug[sl]._id) })) })),
-    });
-  }
   // Schedule today + the next 13 days using a deterministic rotation (skips dates that already have a challenge).
   const pool = QUESTIONS.map((q) => bySlug[q.slug]._id);
   const start = todayKey();
@@ -119,7 +85,7 @@ async function seedContent() {
     if (await DailyChallenge.exists({ date })) continue;
     await DailyChallenge.create({ date, questions: [pool[(i * 2) % pool.length], pool[(i * 2 + 1) % pool.length]], published: true });
   }
-  console.log(`Seeded ${QUESTIONS.length} questions, ${ROADMAPS.length} roadmaps and 14 days of challenges.`);
+  console.log(`Seeded ${QUESTIONS.length} questions and 14 days of challenges.`);
 }
 
 async function seedDemoStudents() {

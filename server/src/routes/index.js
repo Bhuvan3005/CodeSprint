@@ -17,7 +17,6 @@ const completions = require('../controllers/completionController');
 const leaderboard = require('../controllers/leaderboardController');
 const videos = require('../controllers/videoController');
 const editorials = require('../controllers/editorialController');
-const roadmaps = require('../controllers/roadmapController');
 const admin = require('../controllers/adminController');
 
 const router = express.Router();
@@ -79,7 +78,6 @@ router.get('/questions/:id', authenticate, questions.get);
 // ---------- Challenges ----------
 router.get('/challenges/today', authenticate, challenges.today);
 router.get('/challenges/history', authenticate, q(s.pageQuery), challenges.history);
-router.get('/challenges/roadmap', authenticate, q(s.pageQuery), challenges.roadmap);
 router.get('/challenges/:date', authenticate, challenges.byDate);
 
 // ---------- Completions ----------
@@ -97,11 +95,6 @@ router.get('/videos/:id', authenticate, videos.get);
 router.get('/editorials', authenticate, q(s.editorialQuery), editorials.list);
 router.get('/editorials/:slug', authenticate, editorials.get);
 
-// ---------- Roadmaps ----------
-router.get('/roadmaps', authenticate, roadmaps.list);
-router.get('/roadmaps/:id', authenticate, validObjectId('id'), roadmaps.get);
-router.get('/roadmaps/:id/progress', authenticate, validObjectId('id'), roadmaps.progress);
-router.put('/roadmaps/:id/progress', authenticate, validObjectId('id'), b(s.roadmapProgressBody), roadmaps.setProgress);
 
 // ---------- Admin / Editor ----------
 const staff = express.Router();
@@ -133,11 +126,6 @@ staff.put('/videos/:id', validObjectId('id'), b(s.videoPatch), videos.update);
 staff.patch('/videos/:id/publish', validObjectId('id'), b(z.object({ published: z.boolean() }).strict()), videos.setPublished);
 staff.delete('/videos/:id', requireAdmin, validObjectId('id'), videos.remove);
 
-staff.get('/roadmaps', roadmaps.adminList);
-staff.get('/roadmaps/:id', validObjectId('id'), roadmaps.adminGet);
-staff.post('/roadmaps', b(s.roadmapBody), roadmaps.create);
-staff.put('/roadmaps/:id', validObjectId('id'), b(s.roadmapPatch), roadmaps.update);
-staff.delete('/roadmaps/:id', validObjectId('id'), roadmaps.remove);
 
 staff.get('/students', q(s.studentListQuery), admin.students);
 staff.get('/settings', admin.getSettings);

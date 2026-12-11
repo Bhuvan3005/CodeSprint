@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { Question, DailyChallenge, VideoSolution, Roadmap } = require('../models');
+const { Question, DailyChallenge, VideoSolution } = require('../models');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { parsePage, pageMeta, escapeRegex } = require('../utils/pagination');
@@ -91,12 +91,8 @@ exports.remove = asyncHandler(async (req, res) => {
   const id = req.params.id;
   const q = await Question.findById(id);
   if (!q) throw new AppError(404, 'Question not found', 'NOT_FOUND');
-  const [inChallenge, inRoadmap] = await Promise.all([
-    DailyChallenge.exists({ questions: id }),
-    Roadmap.exists({ 'sections.topics.questions': id }),
-  ]);
+  const inChallenge = await DailyChallenge.exists({ questions: id });
   if (inChallenge) throw new AppError(409, 'Question is used in a daily challenge. Remove it from the challenge first.', 'IN_USE');
-  if (inRoadmap) throw new AppError(409, 'Question is used in a roadmap. Remove it from the roadmap first.', 'IN_USE');
   const video = await VideoSolution.findOne({ questionId: id });
   if (video) { await destroyVideo(video.cloudinaryPublicId); await video.deleteOne(); }
   await q.deleteOne();

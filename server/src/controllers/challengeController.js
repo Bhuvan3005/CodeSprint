@@ -39,28 +39,6 @@ exports.history = asyncHandler(async (req, res) => {
   res.json({ success: true, items, pagination: pageMeta(page, limit, total) });
 });
 
-exports.roadmap = asyncHandler(async (req, res) => {
-  const { page, limit, skip } = parsePage(req.query, { defaultLimit: 20 });
-  const filter = { published: true, date: { $lte: todayKey() } };
-  const [days, total] = await Promise.all([
-    DailyChallenge.find(filter).sort({ createdAt: 1, _id: 1 }).skip(skip).limit(limit).populate(populateQuestions).lean(),
-    DailyChallenge.countDocuments(filter),
-  ]);
-  const completions = await Completion.find({
-    user: req.user._id, challenge: { $in: days.map((day) => day._id) }, voided: false,
-  }).select('challenge question').lean();
-  const completed = new Set(completions.map(({ challenge, question }) => `${challenge}:${question}`));
-  const items = days.map((day, index) => ({
-    id: day._id,
-    day: skip + index + 1,
-    date: day.date,
-    questions: serializeQuestions(day.questions.filter(Boolean)).map((question) => ({
-      ...question, completed: completed.has(`${day._id}:${question.id}`),
-    })),
-  }));
-  res.json({ success: true, items, pagination: pageMeta(page, limit, total) });
-});
-
 exports.byDate = asyncHandler(async (req, res) => {
   const { date } = req.params;
   if (!isValidDateKey(date)) throw new AppError(400, 'Date must be YYYY-MM-DD', 'VALIDATION');

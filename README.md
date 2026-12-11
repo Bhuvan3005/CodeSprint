@@ -56,7 +56,7 @@ client/src/{components/{common,layout,dashboard,challenges,leaderboard,videos,ad
 server/src/{config,controllers,middleware,models,routes,services,validators,utils,jobs}, app.js, server.js
 server/test/api.test.js       # integration tests
 ```
-Models: User, Question, DailyChallenge, Completion, Streak, VideoSolution, Roadmap, RoadmapProgress, Badge, UserBadge, PointsTransaction, Competition (+ Setting). Indexes are declared on each schema (unique email/slug/date/publicId, compound indexes for leaderboards, completions and the ledger).
+Models: User, Question, DailyChallenge, Completion, Streak, VideoSolution, Badge, UserBadge, PointsTransaction, Competition (+ Setting). Indexes are declared on each schema (unique email/slug/date/publicId, compound indexes for leaderboards, completions and the ledger).
 
 ---
 
@@ -69,7 +69,7 @@ Prerequisites: Node.js 22, a MongoDB Atlas cluster (or local MongoDB 5+; leaderb
 cd server
 cp .env.example .env        # fill in MONGODB_URI, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
 npm ci
-npm run seed                # 50 real LeetCode questions, 4 roadmaps, 14 days of challenges
+npm run seed                # 50 real LeetCode questions, 14 days of challenges
 npm run seed -- --demo      # OPTIONAL: labelled demo students so leaderboards aren't empty (dev only)
 npm run dev                 # http://localhost:5000  (health: /api/health)
 
@@ -100,7 +100,7 @@ Use Continue with Google at `/login`. To reach `/admin`, use the verified Google
 ```bash
 cd server && npm test
 ```
-The API suite runs through the Vercel entry point against the replica set configured by `MONGODB_URI`. It drops the `codesprint_test` database before and after each run. Video tests stub Cloudinary and cover admin-only signing, MP4 size and format verification, publication on roadmaps, replacement, and deletion.
+The API suite runs through the Vercel entry point against the replica set configured by `MONGODB_URI`. It drops the `codesprint_test` database before and after each run. Video tests stub Cloudinary and cover admin-only signing, MP4 size and format verification, publication on challenges, replacement, and deletion.
 
 ---
 
@@ -120,7 +120,7 @@ The job checks the assigned questions for the current and previous challenge day
 
 **Cloudinary solution videos.** Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the server environment, including the Vercel Preview environment used for testing. Admins can upload MP4 files up to 50 MB from **Admin → Videos**. The browser sends video bytes straight to Cloudinary. Vercel handles the admin-only signature request and the JSON save request, which verifies the asset with Cloudinary before saving it. Keep the API secret server-side.
 
-On a Vercel preview, upload and publish an MP4 larger than 4.5 MB and associate it with a question on a published roadmap. In the browser's Network panel, confirm the multipart upload goes to Cloudinary and the roadmap makes no video request until **Watch Solution** opens. Check playback, seeking, volume, speed, and fullscreen. Replace and delete the video from the admin page, then confirm the roadmap reflects those changes.
+On a Vercel preview, upload and publish an MP4 larger than 4.5 MB and associate it with a question on a released challenge. In the browser's Network panel, confirm the multipart upload goes to Cloudinary and the Editorials page makes no video request until **Watch Solution** opens. Check playback, seeking, volume, speed, and fullscreen. Replace and delete the video from the admin page, then confirm the Editorials page reflects those changes.
 
 ---
 
@@ -134,10 +134,9 @@ Lists are paginated with `?page=&limit=` and return `{ items, pagination: { page
 **Challenges** `GET /challenges/today` · `GET /challenges/history` · `GET /challenges/:date` (never future dates)
 **Completions** `POST /completions {questionId}` · `GET /completions/me`
 **Leaderboard** `GET /leaderboard/{global|weekly|monthly}?search&page&limit`
-**Videos** `GET /videos?search&difficulty&topic&roadmap` · `GET /videos/:idOrQuestionSlug` (published only)
-**Roadmaps** `GET /roadmaps` · `GET /roadmaps/:id` · `GET /roadmaps/:id/progress` · `PUT /roadmaps/:id/progress {questionId, done}`
+**Videos** `GET /videos?search&difficulty&topic` · `GET /videos/:idOrQuestionSlug` (published only)
 
-**Admin / Editor** (`/admin/...`): `overview`, `analytics?days`, `questions` (GET/POST, PUT/DELETE `:id`, PATCH `:id/featured`), `challenges` (GET/POST, PUT/DELETE `:id`, GET `:id/preview`), `videos` (GET, PUT `:id` for metadata, PATCH `:id/publish`, GET `config`), `roadmaps` (GET/POST, GET/PUT/DELETE `:id`), `students`, `settings` (GET), `leaderboard/stats`, `competitions` (GET). Video signing, creation, file replacement, and deletion require the Admin role.
+**Admin / Editor** (`/admin/...`): `overview`, `analytics?days`, `questions` (GET/POST, PUT/DELETE `:id`, PATCH `:id/featured`), `challenges` (GET/POST, PUT/DELETE `:id`, GET `:id/preview`), `videos` (GET, PUT `:id` for metadata, PATCH `:id/publish`, GET `config`), `students`, `settings` (GET), `leaderboard/stats`, `competitions` (GET). Video signing, creation, file replacement, and deletion require the Admin role.
 **Admin only**: `PUT students/:id/status`, `PUT users/:id/role` (`STUDENT`|`EDITOR`), `PUT settings`, `POST competitions`, `POST competitions/reset`, `GET completions`, `POST completions/:id/void`, `POST points/adjust`.
 
 ---

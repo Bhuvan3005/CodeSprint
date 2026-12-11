@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { User, DailyChallenge, Roadmap, RoadmapProgress, Avatar } = require('../models');
+const { User, DailyChallenge, Avatar } = require('../models');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { todayKey, addDays } = require('../utils/dates');
@@ -50,14 +50,13 @@ exports.getPublicProfile = asyncHandler(async (req, res) => {
 exports.dashboard = asyncHandler(async (req, res) => {
   const user = req.user;
   const today = todayKey();
-  const [streak, rank, badges, heatmapWeek, challenge, monthly, roadmaps] = await Promise.all([
+  const [streak, rank, badges, heatmapWeek, challenge, monthly] = await Promise.all([
     streakService.getSummary(user._id),
     globalRank(user._id),
     badgeService.listForUser(user._id),
     streakService.getHeatmap(user._id, 7),
     DailyChallenge.findOne({ date: today, published: true }).populate({ path: 'questions', populate: { path: 'videoSolution', select: 'published' } }).lean(),
     streakService.monthlyActiveDays(user._id),
-    Roadmap.find({ published: true }).sort({ order: 1 }).lean(),
   ]);
 
   const todayChallenge = challenge ? await shapeForStudent(challenge, user._id) : null;
@@ -69,22 +68,11 @@ exports.dashboard = asyncHandler(async (req, res) => {
     week.push({ date: d, count: byDate.get(d) || 0 });
   }
 
-  const progress = await RoadmapProgress.find({ user: user._id }).lean();
-  const pMap = new Map(progress.map((p) => [String(p.roadmap), new Set(p.completedQuestions.map(String))]));
-  const roadmapSummary = roadmaps.map((r) => {
-    const qs = new Set(r.sections.flatMap((s) => s.topics.flatMap((t) => t.questions.map(String))));
-    const done = [...qs].filter((q) => (pMap.get(String(r._id)) || new Set()).has(q)).length;
-    return { id: r._id, title: r.title, total: qs.size, done, percent: qs.size ? Math.round((done / qs.size) * 100) : 0 };
-  });
-  const totalQ = roadmapSummary.reduce((a, r) => a + r.total, 0);
-  const doneQ = roadmapSummary.reduce((a, r) => a + r.done, 0);
-
   res.json({
     success: true,
     dashboard: {
       user: user.toSelf(), streak: { ...streak, monthlyActiveDays: monthly },
       rank, todayChallenge, weeklyActivity: week, badges: badges.slice(0, 6),
-      roadmapCompletion: { percent: totalQ ? Math.round((doneQ / totalQ) * 100) : 0, roadmaps: roadmapSummary },
     },
   });
 });

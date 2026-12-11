@@ -5,6 +5,7 @@ import { useFetch, useDebounced } from '../../hooks/useFetch';
 import { videoApi } from '../../services';
 import { EmptyState, ErrorState, PageHeader, Pagination, SkeletonCards } from '../../components/common/ui';
 import VideoCard from '../../components/videos/VideoCard';
+import VideoPlayer from '../../components/videos/VideoPlayer';
 import { solutionPath } from '../../components/editorials/SolutionLink';
 import { DIFFICULTIES, TOPICS } from '../../utils/format';
 
@@ -35,13 +36,11 @@ export function VideoLibrary() {
 
 export function VideoDetail() {
   const { slug } = useParams();
-  return /^[a-f\d]{24}$/i.test(slug)
-    ? <VideoIdRedirect key={slug} id={slug} />
-    : <Navigate to={solutionPath(slug, { video: true })} replace />;
+  return <VideoSolution key={slug} id={slug} />;
 }
 
-function VideoIdRedirect({ id }) {
-  const { data, loading, error, reload } = useFetch(() => videoApi.get(id), [id]);
+function VideoSolution({ id }) {
+  const { data, loading, error, reload } = useFetch(() => videoApi.get(encodeURIComponent(id)), [id]);
   if (error) {
     return (
       <div className="page">
@@ -53,5 +52,13 @@ function VideoIdRedirect({ id }) {
     );
   }
   if (loading) return <div className="page"><SkeletonCards count={1} className="h-56" /></div>;
-  return <Navigate to={data.video.question ? solutionPath(data.video.question.slug, { video: true }) : '/videos'} replace />;
+  const { video, questionReleased } = data;
+  if (questionReleased && video.question) return <Navigate to={solutionPath(video.question.slug, { video: true })} replace />;
+  return (
+    <div className="page">
+      <Link to="/videos" className="text-sm text-brand-300 hover:underline">All videos</Link>
+      <PageHeader title={video.title} subtitle={video.description} />
+      <VideoPlayer src={video.secureUrl} poster={video.thumbnailUrl} chapters={video.chapters} />
+    </div>
+  );
 }

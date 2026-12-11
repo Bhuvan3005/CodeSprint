@@ -109,7 +109,7 @@ export default function Questions() {
         <><DataTable columns={cols} rows={data.items} empty="No questions match. Add your first one!" /><Pagination pagination={data.pagination} onPage={setPage} /></>)}
       {editing && <QuestionForm initial={editing.id ? editing : null} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
       <ConfirmModal open={!!deleting} danger busy={busy} onClose={() => setDeleting(null)} onConfirm={del} title="Delete question?" confirmLabel="Delete"
-        message={`“${deleting?.title}” and its video solution will be permanently removed. Questions used in a challenge or roadmap can’t be deleted.`} />
+        message={`“${deleting?.title}” and its video solution will be permanently removed. Questions used in a challenge can’t be deleted.`} />
     </div>
   );
 }

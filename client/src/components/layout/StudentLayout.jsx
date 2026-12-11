@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
-import { BookOpen, CalendarCheck, LayoutDashboard, LogOut, Map, PlayCircle, Search, ShieldCheck, Trophy, User } from 'lucide-react';
+import { BookOpen, CalendarCheck, LayoutDashboard, LogOut, PlayCircle, Search, ShieldCheck, Trophy, User } from 'lucide-react';
 import Logo from '../common/Logo';
 import { Avatar } from '../common/ui';
 import { useAuth } from '../../context/AuthContext';
@@ -10,7 +10,6 @@ const links = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/daily-challenges', label: 'Challenges', icon: CalendarCheck },
   { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
-  { to: '/roadmaps', label: 'Roadmap', icon: Map },
   { to: '/editorials', label: 'Editorials', icon: BookOpen },
   { to: '/videos', label: 'Videos', icon: PlayCircle },
   { to: '/profile', label: 'Profile', icon: User },
